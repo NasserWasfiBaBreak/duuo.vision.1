@@ -146,3 +146,252 @@ html {
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: #00095B;
 }
+
+/* Dark mode applies on screen only, so printing always uses light colors. */
+@media screen {
+  /* Dark mode, built in layers: a deep navy page, raised card surfaces, and a
+     brighter brand blue so buttons and links stay readable. Pages use Tailwind's
+     gray scale for surfaces and text, so redefining that scale does most of the
+     work; the rules after it handle white surfaces and brand colors. */
+  .dark {
+    color-scheme: dark;
+    --dark-page: #0b1120;
+    --dark-surface: #111a2e;
+    --dark-sunken: #0d1527;
+    --dark-hairline: rgb(148 163 184 / 0.12);
+
+    --color-gray-50: #0f1729;
+    --color-gray-100: #17223a;
+    --color-gray-200: #22304a;
+    --color-gray-300: #2e3d5a;
+    --color-gray-400: #5d6b85;
+    /* Headings are a soft white and body text a little brighter, so they sit closer together. */
+    --color-gray-500: #8e9bb1;
+    --color-gray-600: #b3bed0;
+    --color-gray-700: #cfd7e4;
+    --color-gray-800: #e2e8f1;
+    --color-gray-900: #edf1f7;
+
+    /* Brand blues become deep navy shades of the page color, so the blue bands
+       (heroes, banners, plan cards, footer) blend in instead of glowing. Solid
+       buttons, links and borders get their own brighter blue further down. */
+    --color-ford-darkblue: #0a1328;
+    --color-ford-blue: #13254a;
+    --color-ford-lightblue: #1d3c6b;
+
+    /* Accents are softened to sit with the navy palette instead of glowing on it. */
+    --color-green-500: #2fae6b;
+    --color-green-600: #258f59;
+    --color-green-700: #1d7449;
+    --color-yellow-400: #e3b341;
+    --color-orange-500: #e8843c;
+    --color-red-500: #e5534b;
+    --color-red-600: #f07167;
+    --color-blue-500: #3567b8;
+    --color-blue-600: #2a5aa8;
+    --color-blue-700: #224a8c;
+
+    --color-blue-50: rgb(59 130 246 / 0.12);
+    --color-blue-100: rgb(59 130 246 / 0.2);
+    --color-green-50: rgb(34 197 94 / 0.12);
+    --color-green-200: rgb(34 197 94 / 0.3);
+    --color-red-50: rgb(239 68 68 / 0.12);
+    --color-red-100: rgb(239 68 68 / 0.2);
+    --color-red-200: rgb(239 68 68 / 0.3);
+    --color-red-300: rgb(239 68 68 / 0.45);
+    --color-orange-50: rgb(249 115 22 / 0.12);
+    --color-orange-200: rgb(249 115 22 / 0.3);
+    --color-yellow-50: rgb(234 179 8 / 0.12);
+  }
+
+  .dark body {
+    background-color: var(--dark-page);
+  }
+
+  /* Shadows barely show on dark backgrounds, so deepen them. */
+  .dark * {
+    --tw-shadow-color: rgb(0 0 0 / 0.45);
+  }
+
+  /* Rounded white boxes are cards; other white areas are page backgrounds. */
+  .dark .bg-white,
+  .dark .hover\:bg-white:hover {
+    background-color: var(--dark-surface);
+  }
+
+  .dark .bg-white[class*="rounded"] {
+    --tw-inset-ring-shadow: inset 0 0 0 1px var(--dark-hairline);
+  }
+
+  .dark .bg-white:not([class*="rounded"]) {
+    background-color: var(--dark-page);
+  }
+
+  .dark .bg-white\/95 {
+    background-color: rgb(11 17 32 / 0.92);
+    backdrop-filter: blur(8px);
+  }
+
+  .dark nav.bg-white {
+    background-color: rgb(11 17 32 / 0.92);
+    backdrop-filter: blur(8px);
+    box-shadow: 0 1px 0 var(--dark-hairline);
+  }
+
+  .dark .to-white {
+    --tw-gradient-to: var(--dark-page);
+  }
+
+  /* White accents on the blue hero stay light: dividers, and buttons in a soft off-white so they don't glare. */
+  .dark .bg-white[class*="h-0.5"] {
+    background-color: #fff;
+  }
+
+  .dark .bg-white.text-ford-blue:not([class*="border"]) {
+    background-color: #e4ebf5;
+    color: #0f2a55;
+  }
+
+  .dark .bg-white.text-ford-blue:not([class*="border"]):hover {
+    background-color: #d3dfef;
+  }
+
+  /* Solid brand buttons, icon tiles, badges and accent lines turn soft white with
+     navy text, matching the white buttons on the blue page tops. */
+  .dark .bg-ford-blue {
+    background-color: #e4ebf5;
+    color: #0f2a55;
+  }
+
+  .dark .bg-ford-blue .text-white,
+  .dark .bg-ford-blue.text-white,
+  .dark .bg-ford-blue .text-white\/80 {
+    color: #0f2a55;
+  }
+
+  .dark .bg-ford-blue.hover\:bg-ford-darkblue:hover,
+  .dark .hover\:bg-ford-blue:hover {
+    background-color: #d3dfef;
+    color: #0f2a55;
+  }
+
+  .dark .ring-ford-blue,
+  .dark .focus\:ring-ford-blue:focus {
+    --tw-ring-color: #3b7dd8;
+  }
+
+  .dark input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  .dark select,
+  .dark textarea {
+    background-color: var(--dark-sunken);
+  }
+
+  .dark .text-ford-blue,
+  .dark .hover\:text-ford-blue:hover,
+  .dark .group:hover .group-hover\:text-ford-blue {
+    color: #8ac6ef;
+  }
+
+  /* Large headings read better in near-white; light blue stays for numbers and links. */
+  .dark :is(h1, h2, h3).text-ford-blue {
+    color: #e2e8f1;
+  }
+
+  .dark .hover\:text-ford-darkblue:hover {
+    color: #b9def5;
+  }
+
+  .dark .hover\:text-white:hover {
+    color: #fff;
+  }
+
+  .dark .hover\:bg-ford-blue.hover\:text-white:hover {
+    color: #0f2a55;
+  }
+
+  .dark .border-ford-blue,
+  .dark .hover\:border-ford-blue:hover {
+    border-color: #3b7dd8;
+  }
+
+  .dark .border-ford-lightblue,
+  .dark .hover\:border-ford-lightblue:hover {
+    border-color: rgb(59 125 216 / 0.45);
+  }
+
+  .dark .border-t-ford-blue {
+    border-top-color: #3b7dd8;
+  }
+
+  /* Blue bands edge into the page with a hairline instead of a hard color jump. */
+  .dark [class*="from-ford-darkblue"],
+  .dark [class*="from-ford-blue"][class*="bg-gradient-to-r"],
+  .dark .bg-ford-darkblue {
+    box-shadow: inset 0 -1px 0 var(--dark-hairline), inset 0 1px 0 var(--dark-hairline);
+  }
+
+  /* Blue cards (plan cards, scan options) get a soft blue edge so they still stand out. */
+  .dark .rounded-xl[class*="from-ford-blue"],
+  .dark .rounded-2xl[class*="from-ford-blue"],
+  .dark .rounded-full[class*="from-ford-blue"] {
+    --tw-inset-ring-shadow: inset 0 0 0 1px rgb(96 165 250 / 0.28);
+  }
+
+  .dark .text-red-800,
+  .dark .hover\:text-red-800:hover {
+    color: #fca5a5;
+  }
+
+  .dark .text-green-800,
+  .dark .text-green-700 {
+    color: #86e3ad;
+  }
+
+  .dark .text-green-600 {
+    color: #5cc98c;
+  }
+
+  .dark .custom-scrollbar::-webkit-scrollbar-track {
+    background: var(--dark-surface);
+  }
+
+  /* A gentle cross-fade when switching themes. */
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 0.4s;
+  }
+
+  /* Blue page tops get a soft light behind the title, and their floating shapes glow blue. */
+  .dark [class*="from-ford-darkblue"] {
+    background-image:
+      radial-gradient(ellipse 70% 55% at 50% 28%, rgb(59 125 216 / 0.24), transparent 70%),
+      linear-gradient(var(--tw-gradient-stops));
+  }
+
+  .dark [class*="from-ford-blue"][class*="bg-gradient-to-r"]:not([class*="rounded"]):not([class*="h-1"]) {
+    background-image:
+      radial-gradient(ellipse 60% 70% at 50% 40%, rgb(59 125 216 / 0.2), transparent 70%),
+      linear-gradient(var(--tw-gradient-stops));
+  }
+
+  .dark .bg-white\/5 {
+    background-color: rgb(59 125 216 / 0.14);
+  }
+
+  /* Shadows barely show on dark backgrounds, so cards glow softly blue on hover instead. */
+  .dark [class*="hover:shadow"]:hover {
+    --tw-shadow-color: rgb(59 125 216 / 0.3);
+  }
+
+  .dark :is(.rounded-xl, .rounded-2xl)[class*="hover:shadow"]:not(button):hover {
+    --tw-inset-ring-shadow: inset 0 0 0 1px rgb(96 165 250 / 0.4);
+  }
+
+  /* Form fields glow blue while you type in them. */
+  .dark input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+  .dark select:focus,
+  .dark textarea:focus {
+    border-color: #3b7dd8;
+    box-shadow: 0 0 0 3px rgb(59 125 216 / 0.35), 0 0 18px rgb(59 125 216 / 0.25);
+  }
+}

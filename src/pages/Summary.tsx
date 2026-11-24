@@ -1,6 +1,8 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { QuoteData } from '../types/quote';
 import { useEffect, useState } from 'react';
+import SaveQuoteButton from '../components/SaveQuoteButton';
+import type { Plan } from '../lib/savedQuote';
 
 export default function Summary() {
   const location = useLocation();
@@ -8,7 +10,7 @@ export default function Summary() {
   const quoteData = location.state?.quoteData as QuoteData;
   const [quote, setQuote] = useState<number | null>(null);
   const [scrolled, setScrolled] = useState(false);
-  const [selectedPlan, setSelectedPlan] = useState<'basic' | 'recommended' | 'premium'>('recommended');
+  const [selectedPlan, setSelectedPlan] = useState<Plan>(location.state?.selectedPlan ?? 'recommended');
 
   useEffect(() => {
     // Scroll to top when component mounts
@@ -99,16 +101,27 @@ export default function Summary() {
           >
             DUUO
           </h1>
-          <button
-            onClick={() => navigate('/')}
-            className={`px-6 py-2 rounded-lg font-semibold transition-all duration-300 ${
-              scrolled
-                ? 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                : 'bg-white text-ford-blue hover:bg-gray-100'
-            }`}
-          >
-            Back to Home
-          </button>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <SaveQuoteButton
+              quote={{ stage: 'summary', quoteData, selectedPlan, quote }}
+              className={`px-3 sm:px-6 py-2 rounded-lg font-semibold transition-all duration-300 ${
+                scrolled
+                  ? 'bg-ford-blue text-white hover:bg-ford-darkblue'
+                  : 'border-2 border-white text-white hover:bg-white/10'
+              }`}
+            />
+            <button
+              onClick={() => navigate('/')}
+              className={`px-3 sm:px-6 py-2 rounded-lg font-semibold transition-all duration-300 ${
+                scrolled
+                  ? 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  : 'bg-white text-ford-blue hover:bg-gray-100'
+              }`}
+            >
+              <span className="sm:hidden">Home</span>
+              <span className="max-sm:hidden">Back to Home</span>
+            </button>
+          </div>
         </div>
       </nav>
 
@@ -220,7 +233,7 @@ export default function Summary() {
                       selectedPlan === 'recommended' ? 'ring-4 ring-yellow-400' : ''
                     }`}
                   >
-                    <div className="absolute -top-3 left-1/2 transform -translate-x-1/2 bg-yellow-400 text-gray-900 px-4 py-1 rounded-full text-xs font-bold">
+                    <div className="absolute -top-3 left-1/2 transform -translate-x-1/2 bg-yellow-400 text-neutral-900 px-4 py-1 rounded-full text-xs font-bold">
                       RECOMMENDED
                     </div>
                     <div className="text-center">
@@ -464,6 +477,10 @@ export default function Summary() {
                 >
                   Return Home
                 </button>
+                <SaveQuoteButton
+                  quote={{ stage: 'summary', quoteData, selectedPlan, quote }}
+                  className="flex-1 bg-white border-2 border-ford-blue hover:bg-ford-blue hover:text-white text-ford-blue font-semibold py-3 px-6 rounded-xl transition-all duration-300 shadow-md hover:shadow-lg transform hover:scale-[1.02]"
+                />
                 <button
                   onClick={() => window.print()}
                   className="flex-1 bg-white border-2 border-ford-blue hover:bg-ford-blue hover:text-white text-ford-blue font-semibold py-3 px-6 rounded-xl transition-all duration-300 shadow-md hover:shadow-lg transform hover:scale-[1.02] flex items-center justify-center gap-2"

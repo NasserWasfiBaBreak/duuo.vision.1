@@ -1,5 +1,6 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
+import { clearSavedQuote } from '../lib/savedQuote';
 
 export default function Payment() {
   const location = useLocation();
@@ -44,7 +45,8 @@ export default function Payment() {
   const displayPrice = paymentFrequency === 'yearly' ? yearlyPrice : monthlyPrice;
 
   const handlePayment = () => {
-    alert(`Payment of $${displayPrice.toLocaleString()} (${paymentFrequency}) would be processed here. This is a demo.`);
+    clearSavedQuote();
+    navigate('/confirmation', { state: { quoteData, selectedPlan, amountPaid: displayPrice } });
   };
 
   return (
@@ -226,7 +228,7 @@ export default function Payment() {
                 {/* Apple Pay */}
                 <button
                   onClick={() => setSelectedPaymentMethod('apple')}
-                  className={`bg-black hover:bg-gray-800 text-white p-4 rounded-xl transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl flex flex-col items-center justify-center gap-2 ${
+                  className={`bg-black hover:bg-neutral-800 text-white p-4 rounded-xl transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl flex flex-col items-center justify-center gap-2 ${
                     selectedPaymentMethod === 'apple' ? 'ring-4 ring-ford-blue' : ''
                   }`}
                 >

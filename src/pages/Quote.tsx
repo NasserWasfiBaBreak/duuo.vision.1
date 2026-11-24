@@ -1,11 +1,13 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import type { QuoteData } from '../types/quote';
 import { initialQuoteData } from '../types/quote';
 import ProgressBar from '../components/ProgressBar';
 import LicenseScanner from '../components/LicenseScanner';
 import InputField from '../components/InputField';
 import SelectField from '../components/SelectField';
+import SaveQuoteButton from '../components/SaveQuoteButton';
+import type { DrivingRecord, SavedQuote } from '../lib/savedQuote';
 
 const CANADIAN_PROVINCES = [
   { value: 'AB', label: 'Alberta' },
@@ -73,26 +75,32 @@ function getRecordCheckKey({ firstName, lastName, dateOfBirth, licenseNumber }: 
 
 export default function Quote() {
   const navigate = useNavigate();
+  const location = useLocation();
+  // A resumed quote, or the client's answers when they choose Edit Quote on the summary.
+  const savedQuote = location.state?.savedQuote as SavedQuote | undefined;
+  const startingData = savedQuote?.quoteData ?? (location.state?.quoteData as QuoteData | undefined);
   const [scrolled, setScrolled] = useState(false);
-  const [entryMethod, setEntryMethod] = useState<'scan' | 'manual' | null>(null);
+  const [entryMethod, setEntryMethod] = useState<'scan' | 'manual' | null>(startingData ? 'manual' : null);
   const [isScanning, setIsScanning] = useState(false);
   const [formError, setFormError] = useState('');
-  const [currentStep, setCurrentStep] = useState(1);
-  const [formData, setFormData] = useState<QuoteData>(initialQuoteData);
-  const [drivingRecord, setDrivingRecord] = useState<{
-    claims: Array<{ date: string; type: string; amount: string }>;
-    violations: Array<{ date: string; type: string; points: number }>;
-    suspensions: Array<{ date: string; reason: string; duration: string }>;
-    isLoaded: boolean;
-  }>({
-    claims: [],
-    violations: [],
-    suspensions: [],
-    isLoaded: false,
-  });
-  const [checkedRecordKey, setCheckedRecordKey] = useState('');
-  const [isRecordManual, setIsRecordManual] = useState(false);
-  const [vehicleEntryMethod, setVehicleEntryMethod] = useState<'vin' | 'manual' | null>(null);
+  const [currentStep, setCurrentStep] = useState(savedQuote?.currentStep ?? 1);
+  const [formData, setFormData] = useState<QuoteData>({ ...initialQuoteData, ...startingData });
+  const [drivingRecord, setDrivingRecord] = useState<DrivingRecord>(
+    savedQuote?.drivingRecord ?? {
+      claims: [],
+      violations: [],
+      suspensions: [],
+      isLoaded: false,
+    },
+  );
+  // A resumed record was already checked, so it isn't fetched again over the client's changes.
+  const [checkedRecordKey, setCheckedRecordKey] = useState(() =>
+    savedQuote?.drivingRecord?.isLoaded ? getRecordCheckKey({ ...initialQuoteData, ...savedQuote.quoteData }) : '',
+  );
+  const [isRecordManual, setIsRecordManual] = useState(savedQuote?.isRecordManual ?? false);
+  const [vehicleEntryMethod, setVehicleEntryMethod] = useState<'vin' | 'manual' | null>(
+    startingData?.vehicleMake ? 'manual' : null,
+  );
   const [isLookingUpVin, setIsLookingUpVin] = useState(false);
   const [vehicleLoadedFromVin, setVehicleLoadedFromVin] = useState(false);
 
@@ -304,7 +312,7 @@ export default function Quote() {
                 className="bg-white rounded-2xl shadow-xl p-8 cursor-pointer transform transition-all duration-300 hover:scale-105 hover:shadow-2xl border-2 border-transparent hover:border-ford-blue group"
               >
                 <div className="text-center">
-                  <div className="w-24 h-24 bg-gradient-to-br from-gray-600 to-gray-800 rounded-full flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform duration-300">
+                  <div className="w-24 h-24 bg-gradient-to-br from-neutral-600 to-neutral-800 rounded-full flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform duration-300">
                     <svg className="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                     </svg>
@@ -367,16 +375,27 @@ export default function Quote() {
           >
             DUUO
           </h1>
-          <button
-            onClick={() => navigate('/')}
-            className={`px-6 py-2 rounded-lg font-semibold transition-all duration-300 ${
-              scrolled
-                ? 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                : 'bg-white text-ford-blue hover:bg-gray-100'
-            }`}
-          >
-            Back to Home
-          </button>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <SaveQuoteButton
+              quote={{ stage: 'quote', quoteData: formData, currentStep, drivingRecord, isRecordManual }}
+              className={`px-3 sm:px-6 py-2 rounded-lg font-semibold transition-all duration-300 ${
+                scrolled
+                  ? 'bg-ford-blue text-white hover:bg-ford-darkblue'
+                  : 'border-2 border-white text-white hover:bg-white/10'
+              }`}
+            />
+            <button
+              onClick={() => navigate('/')}
+              className={`px-3 sm:px-6 py-2 rounded-lg font-semibold transition-all duration-300 ${
+                scrolled
+                  ? 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  : 'bg-white text-ford-blue hover:bg-gray-100'
+              }`}
+            >
+              <span className="sm:hidden">Home</span>
+              <span className="max-sm:hidden">Back to Home</span>
+            </button>
+          </div>
         </div>
       </nav>
 

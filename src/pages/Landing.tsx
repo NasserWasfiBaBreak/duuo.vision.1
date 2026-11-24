@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import SavedQuoteBanner from '../components/SavedQuoteBanner';
 import { useState, useEffect } from 'react';
 
 export default function Landing() {
@@ -113,6 +114,7 @@ export default function Landing() {
               <span className="inline-block ml-2 transition-transform duration-300 group-hover:translate-x-2">→</span>
             </button>
             <p className="text-xs sm:text-sm mt-3 sm:mt-4 text-white/70 px-2">✓ No credit card required  ✓ 2-minute process  ✓ Instant results</p>
+            <SavedQuoteBanner />
           </div>
         </div>
 

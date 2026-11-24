@@ -224,7 +224,7 @@ export default function LicenseScanner({
 
           <div
             ref={containerRef}
-            className="w-full aspect-[16/10] rounded-xl overflow-hidden bg-gray-900"
+            className="w-full aspect-[16/10] rounded-xl overflow-hidden bg-black"
           />
 
           <label

@@ -6,6 +6,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>DUUO - Premium Insurance Solutions</title>
     <meta name="description" content="Get your vehicle insurance quote with DUUO. Professional white-label insurance solutions across Canada." />
+    <script>
+      // The site starts in light mode. Apply a saved dark choice before the page draws, so it doesn't flash white.
+      try {
+        if (localStorage.getItem('duuo-theme') === 'dark') document.documentElement.classList.add('dark');
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
