@@ -475,6 +475,12 @@ export default function Landing() {
             <div>
               <h4 className="font-semibold mb-4">Quick Links</h4>
               <ul className="space-y-2 text-white/80">
+                <li>
+                  <button type="button" onClick={() => navigate('/claim')} className="hover:text-white transition-colors">Report a Claim</button>
+                </li>
+                <li>
+                  <button type="button" onClick={() => navigate('/broker')} className="hover:text-white transition-colors">For Brokers</button>
+                </li>
                 <li className="hover:text-white cursor-pointer transition-colors">About Us</li>
                 <li className="hover:text-white cursor-pointer transition-colors">Coverage Options</li>
                 <li className="hover:text-white cursor-pointer transition-colors">FAQ</li>

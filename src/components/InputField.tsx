@@ -10,6 +10,11 @@ interface InputFieldProps {
   min?: string;
   max?: string;
   maxLength?: number;
+  minLength?: number;
+  // Shown when the value doesn't match the pattern, so the client knows what to fix.
+  hint?: string;
+  inputMode?: React.HTMLAttributes<HTMLInputElement>['inputMode'];
+  autoComplete?: string;
 }
 
 export default function InputField({
@@ -24,6 +29,10 @@ export default function InputField({
   min,
   max,
   maxLength,
+  minLength,
+  hint,
+  inputMode,
+  autoComplete,
 }: InputFieldProps) {
   return (
     <div className="mb-6">
@@ -42,6 +51,11 @@ export default function InputField({
         min={min}
         max={max}
         maxLength={maxLength}
+        minLength={minLength}
+        title={hint}
+        data-hint={hint}
+        inputMode={inputMode}
+        autoComplete={autoComplete}
         className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-ford-blue focus:border-transparent transition-all duration-200 outline-none"
       />
     </div>

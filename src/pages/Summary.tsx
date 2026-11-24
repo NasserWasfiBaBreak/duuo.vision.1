@@ -1,14 +1,47 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { QuoteData } from '../types/quote';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import SaveQuoteButton from '../components/SaveQuoteButton';
-import type { Plan } from '../lib/savedQuote';
+import type { DrivingRecord, Plan } from '../lib/savedQuote';
+import { calculatePrice } from '../lib/pricing';
+import { formatDuration, type JourneyStats } from '../lib/journey';
+import PriceBreakdown from '../components/PriceBreakdown';
+import HouseholdPanel from '../components/HouseholdPanel';
+import CoverageHelper from '../components/CoverageHelper';
+import CustomPlanBuilder from '../components/CustomPlanBuilder';
+import { describeVehicle, recordActivity } from '../lib/activity';
 
 export default function Summary() {
   const location = useLocation();
   const navigate = useNavigate();
-  const quoteData = location.state?.quoteData as QuoteData;
-  const [quote, setQuote] = useState<number | null>(null);
+  // The client can still change some answers here (deductible, kilometres, household), so keep them in state.
+  const [quoteData, setQuoteData] = useState<QuoteData | undefined>(location.state?.quoteData);
+  const drivingRecord = location.state?.drivingRecord as DrivingRecord | undefined;
+  const journey = location.state?.journey as JourneyStats | undefined;
+  const [isCalculating, setIsCalculating] = useState(true);
+  const updateQuoteData = (changes: Partial<QuoteData>) => {
+    if (!quoteData) return;
+    const next = { ...quoteData, ...changes };
+    setQuoteData(next);
+    // Keep the changes in this page's history entry, so a refresh or Back doesn't lose them.
+    navigate('.', { replace: true, state: { ...location.state, quoteData: next } });
+  };
+  const quote = quoteData && !isCalculating ? calculatePrice(quoteData, drivingRecord).total : null;
+
+  // Note each finished quote once, for the broker view.
+  const hasRecordedQuote = useRef(false);
+  useEffect(() => {
+    if (quote === null || !quoteData || hasRecordedQuote.current) return;
+    hasRecordedQuote.current = true;
+    recordActivity({
+      type: 'quote',
+      at: new Date().toISOString().slice(0, 16),
+      name: `${quoteData.firstName} ${quoteData.lastName}`.trim(),
+      vehicle: describeVehicle(quoteData),
+      province: quoteData.province,
+      price: quote,
+    });
+  }, [quote, quoteData]);
   const [scrolled, setScrolled] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<Plan>(location.state?.selectedPlan ?? 'recommended');
 
@@ -30,54 +63,12 @@ export default function Summary() {
       navigate('/');
       return;
     }
-
-    // Simulate quote calculation
-    setTimeout(() => {
-      const baseRate = 1200;
-      const ageMultiplier = calculateAgeMultiplier(quoteData.dateOfBirth);
-      const vehicleMultiplier = calculateVehicleMultiplier(quoteData.vehicleYear);
-      const usageMultiplier = calculateUsageMultiplier(quoteData.annualKilometers);
-      const coverageMultiplier = calculateCoverageMultiplier(quoteData.coverageType);
-
-      // Calculate recommended price (base calculation)
-      const recommendedQuote = Math.round(
-        baseRate * ageMultiplier * vehicleMultiplier * usageMultiplier * coverageMultiplier
-      );
-
-      setQuote(recommendedQuote);
-    }, 1500);
-  }, [quoteData, navigate]);
-
-  const calculateAgeMultiplier = (dob: string): number => {
-    const age = new Date().getFullYear() - new Date(dob).getFullYear();
-    if (age < 25) return 1.5;
-    if (age < 35) return 1.0;
-    if (age < 50) return 0.9;
-    return 0.85;
-  };
-
-  const calculateVehicleMultiplier = (year: string): number => {
-    const age = new Date().getFullYear() - parseInt(year);
-    if (age < 3) return 1.2;
-    if (age < 7) return 1.0;
-    return 0.9;
-  };
-
-  const calculateUsageMultiplier = (km: string): number => {
-    if (km.includes('20000+')) return 1.3;
-    if (km.includes('15000-20000')) return 1.15;
-    if (km.includes('10000-15000')) return 1.0;
-    return 0.9;
-  };
-
-  const calculateCoverageMultiplier = (coverage: string): number => {
-    switch (coverage) {
-      case 'full': return 1.5;
-      case 'comprehensive': return 1.3;
-      case 'collision': return 1.1;
-      default: return 0.8;
-    }
-  };
+    // A short pause so the quote feels calculated, then prices update instantly as answers change.
+    const done = setTimeout(() => setIsCalculating(false), 1500);
+    return () => clearTimeout(done);
+    // Only on arrival; later changes recalculate without the pause.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (!quoteData) {
     return null;
@@ -103,7 +94,7 @@ export default function Summary() {
           </h1>
           <div className="flex items-center gap-2 sm:gap-3">
             <SaveQuoteButton
-              quote={{ stage: 'summary', quoteData, selectedPlan, quote }}
+              quote={{ stage: 'summary', quoteData, selectedPlan, quote, drivingRecord }}
               className={`px-3 sm:px-6 py-2 rounded-lg font-semibold transition-all duration-300 ${
                 scrolled
                   ? 'bg-ford-blue text-white hover:bg-ford-darkblue'
@@ -147,6 +138,14 @@ export default function Summary() {
           <p className="text-lg text-white/80 animate-fadeInUp" style={{ animationDelay: '0.3s' }}>
             {quote === null ? 'Calculating your personalized quote...' : 'Your personalized quote is ready!'}
           </p>
+          {quote !== null && journey && (
+            <p className="mt-5 inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-full bg-white/15 px-5 py-2 text-sm text-white backdrop-blur-sm animate-fadeInUp">
+              {journey.seconds !== null && <span>{`⚡ Ready in ${formatDuration(journey.seconds)}`}</span>}
+              <span>{`⌨️ ${journey.typedCount} field${journey.typedCount === 1 ? '' : 's'} typed`}</span>
+              {journey.autoFilledCount > 0 && <span>{`📷 ${journey.autoFilledCount} filled by scanning`}</span>}
+              {journey.recordCheckedAutomatically && <span>✓ Driving record checked for you</span>}
+            </p>
+          )}
         </div>
 
         {/* Scroll Indicator */}
@@ -193,9 +192,9 @@ export default function Summary() {
                       <h4 className="text-xl font-bold text-gray-800 mb-2">Basic</h4>
                       <p className="text-gray-600 text-sm mb-4">Essential coverage</p>
                       <div className="mb-4">
-                        <p className="text-4xl font-bold text-gray-800">${Math.round(quote * 0.75).toLocaleString()}</p>
+                        <p className="text-4xl font-bold text-gray-800">{`$${Math.round(quote * 0.75).toLocaleString()}`}</p>
                         <p className="text-gray-600 text-sm">/year</p>
-                        <p className="text-gray-500 text-xs mt-1">or ${Math.round((quote * 0.75) / 12).toLocaleString()}/month</p>
+                        <p className="text-gray-500 text-xs mt-1">{`or $${Math.round((quote * 0.75) / 12).toLocaleString()}/month`}</p>
                       </div>
                       <div className="border-t border-gray-200 pt-4 space-y-2 text-left text-sm">
                         <div className="flex items-start gap-2">
@@ -240,9 +239,9 @@ export default function Summary() {
                       <h4 className="text-xl font-bold mb-2">Recommended</h4>
                       <p className="text-white/80 text-sm mb-4">Best value coverage</p>
                       <div className="mb-4">
-                        <p className="text-5xl font-bold">${quote.toLocaleString()}</p>
+                        <p className="text-5xl font-bold">{`$${quote.toLocaleString()}`}</p>
                         <p className="text-white/80 text-sm">/year</p>
-                        <p className="text-white/70 text-xs mt-1">or ${Math.round(quote / 12).toLocaleString()}/month</p>
+                        <p className="text-white/70 text-xs mt-1">{`or $${Math.round(quote / 12).toLocaleString()}/month`}</p>
                       </div>
                       <div className="border-t border-white/20 pt-4 space-y-2 text-left text-sm">
                         <div className="flex items-start gap-2">
@@ -297,9 +296,9 @@ export default function Summary() {
                       <h4 className="text-xl font-bold text-gray-800 mb-2">Premium</h4>
                       <p className="text-gray-600 text-sm mb-4">Maximum protection</p>
                       <div className="mb-4">
-                        <p className="text-4xl font-bold text-gray-800">${Math.round(quote * 1.35).toLocaleString()}</p>
+                        <p className="text-4xl font-bold text-gray-800">{`$${Math.round(quote * 1.35).toLocaleString()}`}</p>
                         <p className="text-gray-600 text-sm">/year</p>
-                        <p className="text-gray-500 text-xs mt-1">or ${Math.round((quote * 1.35) / 12).toLocaleString()}/month</p>
+                        <p className="text-gray-500 text-xs mt-1">{`or $${Math.round((quote * 1.35) / 12).toLocaleString()}/month`}</p>
                       </div>
                       <div className="border-t border-gray-200 pt-4 space-y-2 text-left text-sm">
                         <div className="flex items-start gap-2">
@@ -348,7 +347,19 @@ export default function Summary() {
                     </div>
                   </div>
                 </div>
+
+                <CustomPlanBuilder
+                  total={quote}
+                  customPlan={quoteData.customPlan}
+                  isSelected={selectedPlan === 'custom'}
+                  onSelect={() => setSelectedPlan('custom')}
+                  onChange={(customPlan) => updateQuoteData({ customPlan })}
+                />
               </div>
+
+              <PriceBreakdown quoteData={quoteData} drivingRecord={drivingRecord} onChange={updateQuoteData} />
+              <CoverageHelper quoteData={quoteData} drivingRecord={drivingRecord} />
+              <HouseholdPanel quoteData={quoteData} total={quote} onChange={updateQuoteData} />
 
               <div className="mb-8 animate-fadeInUp" style={{ animationDelay: '0.2s' }}>
                 <h3 className="text-2xl font-bold text-gray-800 mb-6">Quote Summary</h3>
@@ -407,7 +418,7 @@ export default function Summary() {
                     </h4>
                     <div className="space-y-2 text-sm">
                       <p><span className="text-gray-600 font-medium">Type:</span> {quoteData.coverageType.charAt(0).toUpperCase() + quoteData.coverageType.slice(1)}</p>
-                      <p><span className="text-gray-600 font-medium">Deductible:</span> ${quoteData.deductible}</p>
+                      <p><span className="text-gray-600 font-medium">Deductible:</span> {`$${Number(quoteData.deductible).toLocaleString()}`}</p>
                       <p><span className="text-gray-600 font-medium">Primary Use:</span> {quoteData.primaryUse.charAt(0).toUpperCase() + quoteData.primaryUse.slice(1)}</p>
                     </div>
                   </div>
@@ -441,7 +452,9 @@ export default function Summary() {
               <div className="mb-8 animate-fadeInUp" style={{ animationDelay: '0.4s' }}>
                 <div className="flex flex-col sm:flex-row gap-4">
                   <button
-                    onClick={() => navigate('/quote', { state: { quoteData } })}
+                    onClick={() => navigate('/quote', {
+                      state: { savedQuote: { stage: 'quote', savedAt: new Date().toISOString(), quoteData, currentStep: 1, drivingRecord } },
+                    })}
                     className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold py-4 px-6 rounded-xl transition-all duration-300 transform hover:scale-[1.02] shadow-md hover:shadow-lg flex items-center justify-center gap-2"
                   >
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -455,7 +468,8 @@ export default function Summary() {
                         state: {
                           quoteData,
                           selectedPlan,
-                          quote
+                          quote,
+                          drivingRecord,
                         }
                       });
                     }}
@@ -478,7 +492,7 @@ export default function Summary() {
                   Return Home
                 </button>
                 <SaveQuoteButton
-                  quote={{ stage: 'summary', quoteData, selectedPlan, quote }}
+                  quote={{ stage: 'summary', quoteData, selectedPlan, quote, drivingRecord }}
                   className="flex-1 bg-white border-2 border-ford-blue hover:bg-ford-blue hover:text-white text-ford-blue font-semibold py-3 px-6 rounded-xl transition-all duration-300 shadow-md hover:shadow-lg transform hover:scale-[1.02]"
                 />
                 <button
@@ -493,7 +507,7 @@ export default function Summary() {
               </div>
 
               <p className="text-center text-sm text-gray-500 mt-8">
-                Quote reference: DUUO-{Date.now().toString(36).toUpperCase()}
+                {`Quote reference: DUUO-${Date.now().toString(36).toUpperCase()}`}
               </p>
             </>
           )}

@@ -1,11 +1,13 @@
 import { useCallback, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import LicenseScanner from '../components/LicenseScanner';
+import LicenseScanner, { type ScanKind } from '../components/LicenseScanner';
 import { sendLicenseToLaptop } from '../lib/phoneScanLink';
 import type { QuoteData } from '../types/quote';
 
 export default function PhoneScan() {
-  const { sessionId = '', encodedKey = '' } = useParams();
+  const { sessionId = '', encodedKey = '', kind: kindParam } = useParams();
+  const kind: ScanKind = kindParam === 'vehicle' ? 'vehicle' : 'license';
+  const itemName = kind === 'vehicle' ? 'VIN' : 'License';
   const navigate = useNavigate();
   const [licenseData, setLicenseData] = useState<Partial<QuoteData> | null>(null);
   const [sendState, setSendState] = useState<'sending' | 'sent' | 'failed'>('sending');
@@ -24,9 +26,10 @@ export default function PhoneScan() {
   if (!licenseData) {
     return (
       <LicenseScanner
+        kind={kind}
         onCancel={() => navigate('/')}
         onLicenseRead={sendLicense}
-        privacyNote="Your license is read on this phone and sent to your laptop encrypted."
+        privacyNote={`Your ${kind === 'vehicle' ? 'VIN' : 'license'} is read on this phone and sent to your laptop encrypted.`}
       />
     );
   }
@@ -40,7 +43,7 @@ export default function PhoneScan() {
         )}
         {sendState === 'sent' && (
           <>
-            <p className="text-xl font-bold text-gray-800">License sent</p>
+            <p className="text-xl font-bold text-gray-800">{itemName} sent</p>
             <p className="mt-2 text-gray-600">Continue on your laptop. You can close this page.</p>
           </>
         )}

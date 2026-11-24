@@ -8,6 +8,9 @@ import InputField from '../components/InputField';
 import SelectField from '../components/SelectField';
 import SaveQuoteButton from '../components/SaveQuoteButton';
 import type { DrivingRecord, SavedQuote } from '../lib/savedQuote';
+import { decodeVin, isVin } from '../lib/vin';
+import { checkYearsLicensed, FIELD_RULES, normalizeField } from '../lib/fieldRules';
+import type { JourneyStats } from '../lib/journey';
 
 const CANADIAN_PROVINCES = [
   { value: 'AB', label: 'Alberta' },
@@ -103,6 +106,16 @@ export default function Quote() {
   );
   const [isLookingUpVin, setIsLookingUpVin] = useState(false);
   const [vehicleLoadedFromVin, setVehicleLoadedFromVin] = useState(false);
+  const [vinError, setVinError] = useState('');
+  const [isScanningVehicle, setIsScanningVehicle] = useState(false);
+
+  // How the client filled in the quote, shown on the summary. A resumed quote has no fair start time.
+  const [startedAt] = useState(() => (savedQuote ? null : Date.now()));
+  const [typedFields, setTypedFields] = useState<Set<string>>(() => new Set());
+  const [scannedFields, setScannedFields] = useState<Set<string>>(() => new Set());
+  const markScanned = useCallback((fields: string[]) => {
+    setScannedFields((previous) => new Set([...previous, ...fields]));
+  }, []);
 
   const recordCheckKey = getRecordCheckKey(formData);
   const isCheckingRecord = recordCheckKey !== '' && recordCheckKey !== checkedRecordKey && !isRecordManual;
@@ -147,11 +160,24 @@ export default function Quote() {
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
   ) => {
-    const { name, value } = e.target;
+    const { name } = e.target;
+    const value = normalizeField(name, e.target.value);
     setFormData((prev) => ({
       ...prev,
       [name]: value,
     }));
+    setTypedFields((previous) => (previous.has(name) ? previous : new Set(previous).add(name)));
+  };
+
+  const getJourneyStats = (): JourneyStats => {
+    const filledFields = Object.entries(formData).filter(([, value]) => String(value).trim() !== '').map(([name]) => name);
+    const typed = filledFields.filter((name) => typedFields.has(name) || !scannedFields.has(name));
+    return {
+      seconds: startedAt ? Math.round((Date.now() - startedAt) / 1000) : null,
+      typedCount: typed.length,
+      autoFilledCount: filledFields.length - typed.length,
+      recordCheckedAutomatically: drivingRecord.isLoaded && !isRecordManual,
+    };
   };
 
   const handleNext = (e: React.FormEvent<HTMLFormElement>) => {
@@ -159,10 +185,13 @@ export default function Quote() {
 
     // Long forms can hide the browser's validation message, so show it next to the button instead.
     const form = e.currentTarget;
+    const yearsField = form.querySelector<HTMLInputElement>('input[name="yearsLicensed"]');
+    yearsField?.setCustomValidity(checkYearsLicensed(formData.dateOfBirth, formData.yearsLicensed));
     const invalidField = form.querySelector<HTMLInputElement | HTMLSelectElement>(':invalid');
     if (invalidField) {
       const label = form.querySelector(`label[for="${invalidField.id}"]`)?.textContent?.replace('*', '').trim();
-      setFormError(`${label ?? 'A field'}: ${invalidField.validationMessage}`);
+      const hint = invalidField.validity.patternMismatch ? invalidField.dataset.hint : '';
+      setFormError(`${label ?? 'A field'}: ${hint || invalidField.validationMessage}`);
       invalidField.scrollIntoView({ block: 'center' });
       invalidField.focus({ preventScroll: true });
       return;
@@ -171,18 +200,25 @@ export default function Quote() {
 
     // If on VIN lookup screen, trigger VIN lookup instead of moving to next step
     if (currentStep === 2 && vehicleEntryMethod === 'vin' && !formData.vehicleYear) {
-      lookupVehicleByVin(formData.vin);
+      void lookupVehicleByVin(formData.vin.toUpperCase());
       return;
     }
 
     if (currentStep < 3) {
       setCurrentStep(currentStep + 1);
     } else {
-      navigate('/summary', { state: { quoteData: formData } });
+      navigate('/summary', { state: { quoteData: formData, drivingRecord, journey: getJourneyStats() } });
     }
   };
 
   const handleBack = () => {
+    setFormError('');
+    if (currentStep === 2 && vehicleEntryMethod !== null) {
+      setVehicleEntryMethod(null);
+      setVehicleLoadedFromVin(false);
+      setVinError('');
+      return;
+    }
     if (currentStep > 1) {
       setCurrentStep(currentStep - 1);
     } else {
@@ -190,29 +226,54 @@ export default function Quote() {
     }
   };
 
-  const lookupVehicleByVin = (_vin: string) => {
+  const lookupVehicleByVin = useCallback(async (vin: string) => {
+    setVinError('');
     setIsLookingUpVin(true);
-
-    // Simulate VIN lookup API call
-    setTimeout(() => {
-      setFormData(prev => ({
-        ...prev,
-        vehicleYear: '2020',
-        vehicleMake: 'Ford',
-        vehicleModel: 'F-150 XLT SuperCrew',
-      }));
-      setIsLookingUpVin(false);
+    const vehicle = await decodeVin(vin);
+    setIsLookingUpVin(false);
+    if (!vehicle) {
+      setVinError("We couldn't find a vehicle with that VIN. Check each character, or enter the details yourself.");
       setVehicleEntryMethod('manual');
-      setVehicleLoadedFromVin(true);
-    }, 2000);
-  };
+      return;
+    }
+    setFormData((prev) => ({ ...prev, ...vehicle }));
+    markScanned(Object.keys(vehicle));
+    setVehicleEntryMethod('manual');
+    setVehicleLoadedFromVin(true);
+  }, [markScanned]);
+
+  const handleVehicleRead = useCallback((scannedData: Partial<QuoteData>) => {
+    setIsScanningVehicle(false);
+    if (!scannedData.vin) return;
+    setFormData((prev) => ({ ...prev, vin: scannedData.vin ?? '' }));
+    markScanned(['vin']);
+    void lookupVehicleByVin(scannedData.vin);
+  }, [lookupVehicleByVin, markScanned]);
 
   const handleScanLicense = () => setIsScanning(true);
   const handleLicenseRead = useCallback((licenseData: Partial<QuoteData>) => {
     setFormData((previous) => ({ ...previous, ...licenseData }));
+    markScanned(Object.keys(licenseData));
     setIsScanning(false);
     setEntryMethod('manual');
-  }, []);
+  }, [markScanned]);
+
+  if (isScanningVehicle) {
+    return (
+      <LicenseScanner
+        kind="vehicle"
+        onCancel={() => {
+          setIsScanningVehicle(false);
+          setVehicleEntryMethod(null);
+        }}
+        onUseManualEntry={() => {
+          setIsScanningVehicle(false);
+          setVehicleEntryMethod('manual');
+        }}
+        onLicenseRead={handleVehicleRead}
+      />
+    );
+  }
 
   // Scanner Screen
   if (isScanning) {
@@ -419,7 +480,7 @@ export default function Quote() {
             Get Your Insurance Quote
           </p>
           <p className="text-base sm:text-lg text-white/80 animate-fadeInUp px-2" style={{ animationDelay: '0.3s' }}>
-            Step {currentStep} of 3: {stepLabels[currentStep - 1]}
+            {`Step ${currentStep} of 3: ${stepLabels[currentStep - 1]}`}
           </p>
         </div>
 
@@ -483,6 +544,8 @@ export default function Quote() {
                       value={formData.firstName}
                       onChange={handleInputChange}
                       required
+                      {...FIELD_RULES.name}
+                      autoComplete="given-name"
                     />
                     <InputField
                       label="Last Name"
@@ -490,6 +553,8 @@ export default function Quote() {
                       value={formData.lastName}
                       onChange={handleInputChange}
                       required
+                      {...FIELD_RULES.name}
+                      autoComplete="family-name"
                     />
                   </div>
                   <InputField
@@ -499,7 +564,8 @@ export default function Quote() {
                     value={formData.dateOfBirth}
                     onChange={handleInputChange}
                     required
-                    max={new Date().toISOString().split('T')[0]}
+                    {...FIELD_RULES.birthDate}
+                    autoComplete="bday"
                   />
                   <div className="grid sm:grid-cols-2 gap-4 sm:gap-6">
                     <InputField
@@ -509,6 +575,8 @@ export default function Quote() {
                       value={formData.email}
                       onChange={handleInputChange}
                       required
+                      {...FIELD_RULES.email}
+                      autoComplete="email"
                     />
                     <InputField
                       label="Phone Number"
@@ -518,6 +586,9 @@ export default function Quote() {
                       onChange={handleInputChange}
                       required
                       placeholder="(555) 123-4567"
+                      {...FIELD_RULES.phone}
+                      inputMode="tel"
+                      autoComplete="tel"
                     />
                   </div>
 
@@ -530,6 +601,8 @@ export default function Quote() {
                     value={formData.address}
                     onChange={handleInputChange}
                     required
+                    {...FIELD_RULES.address}
+                    autoComplete="street-address"
                   />
                   <div className="grid sm:grid-cols-2 gap-4 sm:gap-6">
                     <InputField
@@ -538,6 +611,8 @@ export default function Quote() {
                       value={formData.city}
                       onChange={handleInputChange}
                       required
+                      {...FIELD_RULES.city}
+                      autoComplete="address-level2"
                     />
                     <SelectField
                       label="Province"
@@ -555,7 +630,8 @@ export default function Quote() {
                     onChange={handleInputChange}
                     required
                     placeholder="A1A 1A1"
-                    pattern="[A-Za-z]\d[A-Za-z] ?\d[A-Za-z]\d"
+                    {...FIELD_RULES.postalCode}
+                    autoComplete="postal-code"
                   />
 
                   <h3 className="text-xl font-semibold text-gray-800 mb-6 mt-8">
@@ -567,6 +643,7 @@ export default function Quote() {
                     value={formData.licenseNumber}
                     onChange={handleInputChange}
                     required
+                    {...FIELD_RULES.licenseNumber}
                   />
                   <div className="grid sm:grid-cols-2 gap-4 sm:gap-6">
                     <SelectField
@@ -635,7 +712,7 @@ export default function Quote() {
                                     <svg className="w-5 h-5 text-orange-500" fill="currentColor" viewBox="0 0 20 20">
                                       <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
                                     </svg>
-                                    Previous Claims ({drivingRecord.claims.length})
+                                    {`Previous Claims (${drivingRecord.claims.length})`}
                                   </h4>
                                   <button
                                     type="button"
@@ -663,6 +740,7 @@ export default function Quote() {
                                           <InputField
                                             label="Date"
                                             name={`claim-date-${index}`}
+                                            {...FIELD_RULES.pastDate}
                                             type="date"
                                             value={claim.date}
                                             onChange={(e) => {
@@ -675,6 +753,7 @@ export default function Quote() {
                                           <InputField
                                             label="Type"
                                             name={`claim-type-${index}`}
+                                            {...FIELD_RULES.shortText}
                                             value={claim.type}
                                             onChange={(e) => {
                                               const newClaims = [...drivingRecord.claims];
@@ -687,6 +766,7 @@ export default function Quote() {
                                           <InputField
                                             label="Amount"
                                             name={`claim-amount-${index}`}
+                                            {...FIELD_RULES.amount}
                                             value={claim.amount}
                                             onChange={(e) => {
                                               const newClaims = [...drivingRecord.claims];
@@ -725,7 +805,7 @@ export default function Quote() {
                                     <svg className="w-5 h-5 text-red-500" fill="currentColor" viewBox="0 0 20 20">
                                       <path fillRule="evenodd" d="M13.477 14.89A6 6 0 015.11 6.524l8.367 8.368zm1.414-1.414L6.524 5.11a6 6 0 018.367 8.367zM18 10a8 8 0 11-16 0 8 8 0 0116 0z" clipRule="evenodd" />
                                     </svg>
-                                    Traffic Violations ({drivingRecord.violations.length})
+                                    {`Traffic Violations (${drivingRecord.violations.length})`}
                                   </h4>
                                   <button
                                     type="button"
@@ -753,6 +833,7 @@ export default function Quote() {
                                           <InputField
                                             label="Date"
                                             name={`violation-date-${index}`}
+                                            {...FIELD_RULES.pastDate}
                                             type="date"
                                             value={violation.date}
                                             onChange={(e) => {
@@ -765,6 +846,7 @@ export default function Quote() {
                                           <InputField
                                             label="Type"
                                             name={`violation-type-${index}`}
+                                            {...FIELD_RULES.shortText}
                                             value={violation.type}
                                             onChange={(e) => {
                                               const newViolations = [...drivingRecord.violations];
@@ -817,7 +899,7 @@ export default function Quote() {
                                     <svg className="w-5 h-5 text-red-600" fill="currentColor" viewBox="0 0 20 20">
                                       <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
                                     </svg>
-                                    License Suspensions ({drivingRecord.suspensions.length})
+                                    {`License Suspensions (${drivingRecord.suspensions.length})`}
                                   </h4>
                                   <button
                                     type="button"
@@ -845,6 +927,7 @@ export default function Quote() {
                                           <InputField
                                             label="Date"
                                             name={`suspension-date-${index}`}
+                                            {...FIELD_RULES.pastDate}
                                             type="date"
                                             value={suspension.date}
                                             onChange={(e) => {
@@ -857,6 +940,7 @@ export default function Quote() {
                                           <InputField
                                             label="Reason"
                                             name={`suspension-reason-${index}`}
+                                            {...FIELD_RULES.shortText}
                                             value={suspension.reason}
                                             onChange={(e) => {
                                               const newSuspensions = [...drivingRecord.suspensions];
@@ -869,6 +953,7 @@ export default function Quote() {
                                           <InputField
                                             label="Duration"
                                             name={`suspension-duration-${index}`}
+                                            maxLength={30}
                                             value={suspension.duration}
                                             onChange={(e) => {
                                               const newSuspensions = [...drivingRecord.suspensions];
@@ -926,10 +1011,12 @@ export default function Quote() {
                         How would you like to enter vehicle information?
                       </h3>
                       <div className="grid sm:grid-cols-2 gap-4 sm:gap-6">
-                        {/* VIN Lookup Option */}
+                        {/* VIN Scan Option */}
                         <div
                           onClick={() => {
+                            setVinError('');
                             setVehicleEntryMethod('vin');
+                            setIsScanningVehicle(true);
                             setVehicleLoadedFromVin(false);
                             setFormData(prev => ({
                               ...prev,
@@ -944,19 +1031,19 @@ export default function Quote() {
                           <div className="text-center">
                             <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-4">
                               <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8" />
                               </svg>
                             </div>
-                            <h4 className="text-lg font-bold mb-2">Lookup by VIN</h4>
+                            <h4 className="text-lg font-bold mb-2">Scan VIN or Registration</h4>
                             <p className="text-sm text-white/90 mb-4">
-                              Enter your Vehicle Identification Number to automatically retrieve vehicle details.
+                              Scan the barcode inside the driver's door frame or on your registration, and we fill in the year, make and model.
                             </p>
                             <div className="space-y-2 text-left">
                               <div className="flex items-center gap-2 text-sm">
                                 <svg className="w-4 h-4 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
                                   <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
                                 </svg>
-                                <span>Quick and accurate</span>
+                                <span>Fastest method</span>
                               </div>
                               <div className="flex items-center gap-2 text-sm">
                                 <svg className="w-4 h-4 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
@@ -1023,7 +1110,7 @@ export default function Quote() {
                         <h3 className="text-xl font-semibold text-gray-800 mb-2">
                           Vehicle Lookup
                         </h3>
-                        <p className="text-gray-600">Enter your 17-character VIN to retrieve vehicle details</p>
+                        <p className="text-gray-600">Scan the barcode, or type your 17-character VIN</p>
                       </div>
 
                       {isLookingUpVin ? (
@@ -1038,21 +1125,36 @@ export default function Quote() {
                         </div>
                       ) : (
                         <div className="bg-white border-2 border-gray-200 rounded-xl p-6">
+                          <button
+                            type="button"
+                            onClick={() => setIsScanningVehicle(true)}
+                            className="mb-5 flex w-full items-center justify-center gap-2 rounded-lg bg-ford-blue px-6 py-3 font-semibold text-white hover:bg-ford-darkblue"
+                          >
+                            <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8" />
+                            </svg>
+                            Scan VIN or Registration
+                          </button>
+                          <div className="mb-4 flex items-center gap-3 text-xs uppercase tracking-wide text-gray-500">
+                            <span className="h-px flex-1 bg-gray-200"></span>or type it<span className="h-px flex-1 bg-gray-200"></span>
+                          </div>
+                          {vinError && (
+                            <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{vinError}</p>
+                          )}
                           <InputField
                             label="VIN (Vehicle Identification Number)"
                             name="vin"
                             value={formData.vin}
                             onChange={handleInputChange}
                             placeholder="17-character VIN"
-                            pattern="[A-HJ-NPR-Z0-9]{17}"
-                            maxLength={17}
+                            {...FIELD_RULES.vin}
                           />
                           <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
                             <p className="text-sm text-gray-700 mb-2 flex items-start gap-2">
                               <svg className="w-5 h-5 text-ford-blue flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
                                 <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
                               </svg>
-                              <span><strong>Where to find your VIN:</strong> Look on the driver's side dashboard (visible through windshield), driver's door jamb, or vehicle registration.</span>
+                              <span><strong>Where to find your VIN:</strong> on the sticker inside the driver's door frame (it has a barcode), on the dashboard through the windshield, or on your registration. If your registration has a barcode, you can scan that instead, and the VIN comes straight from your ownership papers.</span>
                             </p>
                           </div>
                         </div>
@@ -1087,6 +1189,10 @@ export default function Quote() {
                         </button>
                       </div>
 
+                      {vinError && (
+                        <p role="alert" className="mb-6 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{vinError}</p>
+                      )}
+
                       {vehicleLoadedFromVin && (
                         <div className="bg-green-50 border-l-4 border-green-500 rounded-lg p-4 mb-6 animate-fadeIn">
                           <div className="flex items-center gap-3">
@@ -1109,7 +1215,7 @@ export default function Quote() {
                           value={formData.vehicleYear}
                           onChange={handleInputChange}
                           required
-                          min="1900"
+                          min="1950"
                           max={String(new Date().getFullYear() + 1)}
                         />
                         <InputField
@@ -1119,6 +1225,7 @@ export default function Quote() {
                           onChange={handleInputChange}
                           required
                           placeholder="e.g., Ford"
+                          {...FIELD_RULES.vehicleText}
                         />
                       </div>
                       <InputField
@@ -1128,7 +1235,8 @@ export default function Quote() {
                         onChange={handleInputChange}
                         required
                         placeholder="e.g., F-150"
-                      />
+                        {...FIELD_RULES.vehicleText}
+                        />
                       <InputField
                         label="VIN (Vehicle Identification Number)"
                         name="vin"
@@ -1136,9 +1244,19 @@ export default function Quote() {
                         onChange={handleInputChange}
                         required
                         placeholder="17-character VIN"
-                        pattern="[A-HJ-NPR-Z0-9]{17}"
-                        maxLength={17}
+                        {...FIELD_RULES.vin}
                       />
+                      {/* Optional: a typed VIN can fill in the rest, like a scanned one. */}
+                      {isVin(formData.vin) && !vehicleLoadedFromVin && (
+                        <button
+                          type="button"
+                          onClick={() => void lookupVehicleByVin(formData.vin.toUpperCase())}
+                          disabled={isLookingUpVin}
+                          className="-mt-2 mb-4 text-sm font-semibold text-ford-blue hover:underline disabled:opacity-60"
+                        >
+                          {isLookingUpVin ? 'Looking up vehicle...' : 'Fill in year, make and model from this VIN'}
+                        </button>
+                      )}
                       <SelectField
                         label="Primary Use"
                         name="primaryUse"

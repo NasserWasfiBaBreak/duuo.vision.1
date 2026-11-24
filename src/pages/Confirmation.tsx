@@ -1,13 +1,11 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { QuoteData } from '../types/quote';
-import type { Plan } from '../lib/savedQuote';
+import { PLAN_NAMES, type Plan } from '../lib/savedQuote';
+import { describeVehicle, recordActivity, type Policy } from '../lib/activity';
+import ProofOfInsurance from '../components/ProofOfInsurance';
+import { FIELD_RULES } from '../lib/fieldRules';
 
-const PLAN_NAMES: Record<Plan, string> = {
-  basic: 'Basic',
-  recommended: 'Recommended',
-  premium: 'Premium',
-};
 const POINTS_PER_DOLLAR = 1;
 
 // The member number is shown with spaces, but only its 16 digits count.
@@ -41,10 +39,33 @@ export default function Confirmation() {
   });
   const [linkedMember, setLinkedMember] = useState<{ number: string; isNew: boolean } | null>(null);
 
+  const policy = useMemo<Policy | null>(() => {
+    if (!quoteData || !amountPaid) return null;
+    const start = new Date();
+    const end = new Date(start);
+    end.setFullYear(end.getFullYear() + 1);
+    const toDay = (date: Date) => date.toLocaleDateString('en-CA');
+    return {
+      policyNumber,
+      name: `${quoteData.firstName} ${quoteData.lastName}`.trim(),
+      email: quoteData.email,
+      vehicles: [quoteData, ...(quoteData.additionalVehicles ?? [])].map(describeVehicle).filter(Boolean),
+      vin: quoteData.vin,
+      plan: selectedPlan ?? 'recommended',
+      amountPaid,
+      startDate: toDay(start),
+      endDate: toDay(end),
+    };
+  }, [quoteData, amountPaid, policyNumber, selectedPlan]);
+
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (!quoteData || !amountPaid) navigate('/');
   }, [quoteData, amountPaid, navigate]);
+
+  useEffect(() => {
+    if (policy) recordActivity({ type: 'purchase', at: new Date().toISOString().slice(0, 16), policy });
+  }, [policy]);
 
   if (!quoteData || !amountPaid) return null;
 
@@ -96,7 +117,7 @@ export default function Confirmation() {
           </div>
           <h2 className="text-2xl sm:text-3xl font-bold text-gray-800">You&apos;re covered!</h2>
           <p className="mt-2 text-gray-600">
-            Thanks{quoteData.firstName ? `, ${quoteData.firstName}` : ''}. Your payment{paymentMethod ? ` with ${paymentMethod}` : ''} went through.
+            {`Thanks${quoteData.firstName ? `, ${quoteData.firstName}` : ''}. Your payment${paymentMethod ? ` with ${paymentMethod}` : ''} went through.`}
           </p>
           <dl className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4 text-left sm:text-center">
             <div className="rounded-xl bg-gray-50 p-4">
@@ -109,16 +130,18 @@ export default function Confirmation() {
             </div>
             <div className="rounded-xl bg-gray-50 p-4">
               <dt className="text-sm text-gray-500">Amount paid</dt>
-              <dd className="font-semibold text-gray-800">${amountPaid.toLocaleString()}</dd>
+              <dd className="font-semibold text-gray-800">{`$${amountPaid.toLocaleString()}`}</dd>
             </div>
           </dl>
         </section>
+
+        {policy && <ProofOfInsurance policy={policy} />}
 
         <section className="mt-6 bg-white rounded-2xl shadow-xl border border-gray-100 p-6 sm:p-8" aria-labelledby="scene-heading">
           <div className="flex items-start justify-between gap-4">
             <div>
               <h3 id="scene-heading" className="text-xl font-bold text-gray-800">Earn Scene+ points</h3>
-              <p className="mt-1 text-gray-600">Get {POINTS_PER_DOLLAR} point for every $1 you pay.</p>
+              <p className="mt-1 text-gray-600">{`Get ${POINTS_PER_DOLLAR} point for every $1 you pay.`}</p>
             </div>
             <div className="shrink-0 rounded-xl bg-ford-blue px-4 py-2 text-center text-white">
               <p className="text-2xl font-bold leading-tight">{points.toLocaleString()}</p>
@@ -155,6 +178,7 @@ export default function Confirmation() {
                 inputMode="numeric"
                 autoComplete="off"
                 placeholder="16 digits"
+                maxLength={19}
                 value={memberNumber}
                 onChange={(event) => {
                   setMemberNumber(event.target.value);
@@ -172,7 +196,7 @@ export default function Confirmation() {
                   Back
                 </button>
                 <button type="submit" className="flex-1 rounded-xl bg-ford-blue px-6 py-3 font-semibold text-white hover:bg-ford-darkblue">
-                  Add {points.toLocaleString()} points
+                  {`Add ${points.toLocaleString()} points`}
                 </button>
               </div>
             </form>
@@ -185,6 +209,9 @@ export default function Confirmation() {
                 id="sceneName"
                 required
                 autoComplete="name"
+                pattern={FIELD_RULES.name.pattern}
+                maxLength={100}
+                title={FIELD_RULES.name.hint}
                 value={newMember.name}
                 onChange={(event) => setNewMember({ ...newMember, name: event.target.value })}
                 className={`${inputClass} mb-4`}
@@ -195,6 +222,9 @@ export default function Confirmation() {
                 type="email"
                 required
                 autoComplete="email"
+                pattern={FIELD_RULES.email.pattern}
+                maxLength={FIELD_RULES.email.maxLength}
+                title={FIELD_RULES.email.hint}
                 value={newMember.email}
                 onChange={(event) => setNewMember({ ...newMember, email: event.target.value })}
                 className={`${inputClass} mb-4`}

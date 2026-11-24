@@ -31,7 +31,7 @@ export default function ProgressBar({ currentStep, totalSteps, stepLabels }: Pro
         ))}
       </div>
       <div className="mt-2 text-center text-sm text-gray-600">
-        Step {currentStep} of {totalSteps}
+        {`Step ${currentStep} of ${totalSteps}`}
       </div>
     </div>
   );

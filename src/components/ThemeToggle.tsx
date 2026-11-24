@@ -1,10 +1,21 @@
 import { useEffect, useState } from 'react';
+import { getLanguage, onLanguageChange, setLanguage, startTranslator, type Language } from '../lib/translator';
 
 const storageKey = 'duuo-theme';
 
 export default function ThemeToggle() {
   const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains('dark'));
   const [isAtPageEnd, setIsAtPageEnd] = useState(false);
+  const [language, setCurrentLanguage] = useState<Language>(getLanguage);
+
+  // Apply a saved French choice once the page has drawn, and follow later changes.
+  useEffect(() => {
+    const stopListening = onLanguageChange(setCurrentLanguage);
+    startTranslator();
+    return () => {
+      stopListening();
+    };
+  }, []);
 
   // Step out of the way at the end of long pages, so the last buttons and the footer aren't covered.
   useEffect(() => {
@@ -41,17 +52,35 @@ export default function ThemeToggle() {
     setIsDark(nextIsDark);
   };
 
+  const hiddenProps = { tabIndex: isAtPageEnd ? -1 : undefined, 'aria-hidden': isAtPageEnd || undefined };
+  const buttonClass =
+    'flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full border border-gray-200 bg-white text-ford-blue shadow-lg transition-transform hover:scale-105';
+
   return (
+    <div
+      className={`fixed bottom-4 right-4 z-[60] flex flex-col gap-2 transition-all duration-300 print:hidden ${
+        isAtPageEnd ? 'pointer-events-none translate-y-4 opacity-0' : ''
+      }`}
+    >
+    <button
+      type="button"
+      data-no-translate
+      onClick={() => setLanguage(language === 'fr' ? 'en' : 'fr')}
+      aria-label={language === 'fr' ? 'Switch to English' : 'Passer au français'}
+      title={language === 'fr' ? 'English' : 'Français'}
+      lang={language === 'fr' ? 'en' : 'fr'}
+      {...hiddenProps}
+      className={`${buttonClass} text-sm font-bold`}
+    >
+      {language === 'fr' ? 'EN' : 'FR'}
+    </button>
     <button
       type="button"
       onClick={toggleTheme}
       aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
       title={isDark ? 'Light mode' : 'Dark mode'}
-      tabIndex={isAtPageEnd ? -1 : undefined}
-      aria-hidden={isAtPageEnd || undefined}
-      className={`fixed bottom-4 right-4 z-[60] flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full border border-gray-200 bg-white text-ford-blue shadow-lg transition-all duration-300 hover:scale-105 print:hidden ${
-        isAtPageEnd ? 'pointer-events-none translate-y-4 opacity-0' : ''
-      }`}
+      {...hiddenProps}
+      className={buttonClass}
     >
       {isDark ? (
         <svg className="h-5 w-5 sm:h-6 sm:w-6" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
@@ -64,5 +93,6 @@ export default function ThemeToggle() {
         </svg>
       )}
     </button>
+    </div>
   );
 }

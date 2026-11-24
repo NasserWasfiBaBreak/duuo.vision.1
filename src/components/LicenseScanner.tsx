@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import type { BarcodeScanner as DynamsoftBarcodeScanner } from 'dynamsoft-barcode-reader-bundle';
 import { parseAamvaLicense } from '../lib/aamvaLicense';
+import { extractVin } from '../lib/vin';
 import { openPhoneScanLink } from '../lib/phoneScanLink';
 import type { QuoteData } from '../types/quote';
 
@@ -8,11 +9,62 @@ type DynamsoftBundle = typeof import('dynamsoft-barcode-reader-bundle');
 
 let dynamsoftInitialization: Promise<void> | null = null;
 
+export type ScanKind = 'license' | 'vehicle';
+
 interface LicenseScannerProps {
+  // A driver's license, or a vehicle's VIN from the door frame, windshield or registration.
+  kind?: ScanKind;
   onCancel: () => void;
   onUseManualEntry?: () => void;
-  onLicenseRead: (licenseData: Partial<QuoteData>) => void;
+  onLicenseRead: (scannedData: Partial<QuoteData>) => void;
   privacyNote?: string;
+}
+
+const SCAN_TEXT: Record<ScanKind, {
+  title: string;
+  ready: string;
+  notRecognized: string;
+  noBarcodeInPhoto: string;
+  phoneTitle: string;
+  phoneText: string;
+  manualEntry: string;
+}> = {
+  license: {
+    title: "Scan Driver's License",
+    ready: 'Camera ready. Center the barcode on the back of your license.',
+    notRecognized: 'A driver license barcode was not recognized. Try again with the PDF417 barcode on the back of your license.',
+    noBarcodeInPhoto: 'No license barcode was found in that photo. Try again in good light, without glare, with the barcode filling most of the picture.',
+    phoneTitle: 'Scanning is easier on your phone',
+    phoneText: "Laptop cameras often can't focus on the barcode. Scan this code with your phone, then scan your license there. This form fills in automatically.",
+    manualEntry: 'Enter information manually instead',
+  },
+  vehicle: {
+    title: 'Scan Your VIN',
+    ready: "Camera ready. Point it at the VIN barcode on the driver's door frame, or the barcode on your registration.",
+    notRecognized: "That barcode doesn't hold a VIN. Try the barcode on the driver's door frame or your registration.",
+    noBarcodeInPhoto: "No VIN barcode was found in that photo. Try the sticker on the driver's door frame, close up and in good light.",
+    phoneTitle: 'Scan your car with your phone',
+    phoneText: "Your phone can go to the car. Scan this code, then scan the VIN barcode on the driver's door frame or your registration. This form fills in automatically.",
+    manualEntry: 'Type the VIN instead',
+  },
+};
+
+// Licenses use PDF417. VINs appear as Code 39 or Code 128 on door frames, DataMatrix or QR on
+// newer labels, and PDF417 on some registration documents.
+function getBarcodeFormats(bundle: Pick<DynamsoftBundle, 'EnumBarcodeFormat'>, kind: ScanKind) {
+  const { EnumBarcodeFormat } = bundle;
+  if (kind === 'license') return EnumBarcodeFormat.BF_PDF417;
+  return EnumBarcodeFormat.BF_CODE_39
+    | EnumBarcodeFormat.BF_CODE_128
+    | EnumBarcodeFormat.BF_DATAMATRIX
+    | EnumBarcodeFormat.BF_QR_CODE
+    | EnumBarcodeFormat.BF_PDF417;
+}
+
+function readScan(kind: ScanKind, barcodeText: string): Partial<QuoteData> | null {
+  if (kind === 'license') return parseAamvaLicense(barcodeText);
+  const vin = extractVin(barcodeText);
+  return vin ? { vin } : null;
 }
 
 const licenseKey = import.meta.env.VITE_DYNAMSOFT_LICENSE_KEY;
@@ -44,14 +96,18 @@ function initializeDynamsoft(
 }
 
 export default function LicenseScanner({
+  kind = 'license',
   onCancel,
   onUseManualEntry,
   onLicenseRead,
-  privacyNote = 'Your license data is processed in this browser and is not stored by the scanner.',
+  privacyNote = kind === 'license'
+    ? 'Your license data is processed in this browser and is not stored by the scanner.'
+    : 'Your VIN is read in this browser. Only the VIN is used to look up your vehicle.',
 }: LicenseScannerProps) {
+  const text = SCAN_TEXT[kind];
   const containerRef = useRef<HTMLDivElement>(null);
   const scannerRef = useRef<DynamsoftBarcodeScanner | null>(null);
-  const [status, setStatus] = useState('Preparing the license scanner...');
+  const [status, setStatus] = useState('Preparing the scanner...');
   const [error, setError] = useState('');
   const [phoneQrCode, setPhoneQrCode] = useState('');
   const [isReadingPhoto, setIsReadingPhoto] = useState(false);
@@ -71,16 +127,16 @@ export default function LicenseScanner({
       const router = await bundle.CaptureVisionRouter.createInstance();
       try {
         const settings = await router.getSimplifiedSettings(photoTemplate);
-        settings.barcodeSettings.barcodeFormatIds = bundle.EnumBarcodeFormat.BF_PDF417;
+        settings.barcodeSettings.barcodeFormatIds = getBarcodeFormats(bundle, kind);
         await router.updateSettings(photoTemplate, settings);
 
         const result = await router.capture(photo, photoTemplate);
-        const barcodeText = result.decodedBarcodesResult?.barcodeResultItems?.[0]?.text;
-        const licenseData = barcodeText ? parseAamvaLicense(barcodeText) : null;
-        if (licenseData) {
-          onLicenseRead(licenseData);
+        const barcodeTexts = result.decodedBarcodesResult?.barcodeResultItems?.map((item) => item.text) ?? [];
+        const scannedData = barcodeTexts.map((barcodeText) => readScan(kind, barcodeText)).find(Boolean);
+        if (scannedData) {
+          onLicenseRead(scannedData);
         } else {
-          setError('No license barcode was found in that photo. Try again in good light, without glare, with the barcode filling most of the picture.');
+          setError(text.noBarcodeInPhoto);
         }
       } finally {
         router.dispose();
@@ -107,7 +163,7 @@ export default function LicenseScanner({
       }
 
       const { toDataURL } = await import('qrcode');
-      const phoneUrl = `${phoneOrigin}${import.meta.env.BASE_URL}#/phone-scan/${sessionPath}`;
+      const phoneUrl = `${phoneOrigin}${import.meta.env.BASE_URL}#/phone-scan/${sessionPath}${kind === 'vehicle' ? '/vehicle' : ''}`;
       const qrCode = await toDataURL(phoneUrl, { margin: 1, width: 224 });
       if (active) setPhoneQrCode(qrCode);
     };
@@ -120,7 +176,7 @@ export default function LicenseScanner({
       active = false;
       closePhoneLink?.();
     };
-  }, [onLicenseRead]);
+  }, [onLicenseRead, kind]);
 
   useEffect(() => {
     let active = true;
@@ -155,7 +211,7 @@ export default function LicenseScanner({
           showPoweredByDynamsoft: false,
           // Fixed-focus laptop webcams blur at close range, so let people pick a sharper camera.
           scannerViewConfig: { cameraSwitchControl: 'listAll' },
-          barcodeFormats: EnumBarcodeFormat.BF_PDF417,
+          barcodeFormats: getBarcodeFormats({ EnumBarcodeFormat }, kind),
           onInitReady: ({ cameraEnhancer }) => {
             const resolution = isTouchDevice ? { width: 3840, height: 2160 } : { width: 1920, height: 1080 };
             cameraEnhancer.setResolution(resolution).catch(() => {
@@ -163,7 +219,7 @@ export default function LicenseScanner({
             });
           },
           onCameraOpen: () => {
-            if (active) setStatus('Camera ready. Center the barcode on the back of your license.');
+            if (active) setStatus(text.ready);
           },
           onCameraOpenFailed: (cameraError) => {
             if (active) setError(`Unable to open the camera: ${cameraError.message}`);
@@ -171,13 +227,13 @@ export default function LicenseScanner({
           onUniqueBarcodeScanned: (barcode) => {
             if (!active) return;
 
-            const licenseData = parseAamvaLicense(barcode.text);
-            if (!licenseData) {
-              setError('A driver license barcode was not recognized. Try again with the PDF417 barcode on the back of your license.');
+            const scannedData = readScan(kind, barcode.text);
+            if (!scannedData) {
+              setError(text.notRecognized);
               return;
             }
 
-            onLicenseRead(licenseData);
+            onLicenseRead(scannedData);
           },
         });
 
@@ -185,7 +241,7 @@ export default function LicenseScanner({
         setStatus('Opening camera...');
         await scanner.launch();
       } catch (scannerError) {
-        if (active) setError(`Unable to start the license scanner: ${getErrorMessage(scannerError)}`);
+        if (active) setError(`Unable to start the scanner: ${getErrorMessage(scannerError)}`);
       }
     };
 
@@ -196,7 +252,7 @@ export default function LicenseScanner({
       scannerRef.current?.dispose();
       scannerRef.current = null;
     };
-  }, [onLicenseRead]);
+  }, [onLicenseRead, kind, text]);
 
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-gray-50 to-white">
@@ -217,7 +273,7 @@ export default function LicenseScanner({
         <div className="max-w-2xl w-full">
           <div className="text-center mb-5">
             <h2 className="text-2xl md:text-3xl font-bold text-gray-800 mb-2">
-              Scan Driver&apos;s License
+              {text.title}
             </h2>
             <p className="text-gray-600">{status}</p>
           </div>
@@ -276,10 +332,8 @@ export default function LicenseScanner({
                 className="h-28 w-28 shrink-0"
               />
               <div>
-                <p className="font-semibold text-gray-800">Scanning is easier on your phone</p>
-                <p className="mt-1 text-sm text-gray-600">
-                  Laptop cameras often can&apos;t focus on the barcode. Scan this code with your phone, then scan your license there. This form fills in automatically.
-                </p>
+                <p className="font-semibold text-gray-800">{text.phoneTitle}</p>
+                <p className="mt-1 text-sm text-gray-600">{text.phoneText}</p>
               </div>
             </div>
           )}
@@ -292,7 +346,7 @@ export default function LicenseScanner({
                 onClick={onUseManualEntry}
                 className="text-ford-blue font-semibold hover:underline"
               >
-                Enter information manually instead
+                {text.manualEntry}
               </button>
             </div>
           )}

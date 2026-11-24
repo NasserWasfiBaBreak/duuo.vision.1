@@ -1,7 +1,8 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import SaveQuoteButton from '../components/SaveQuoteButton';
-import { clearSavedQuote } from '../lib/savedQuote';
+import { clearSavedQuote, PLAN_NAMES } from '../lib/savedQuote';
+import { planPrice as getPlanPrice } from '../lib/pricing';
 
 type PaymentMethod = 'Apple Pay' | 'Google Pay' | 'Samsung Pay' | 'Card';
 
@@ -18,7 +19,7 @@ function SelectedMark() {
 export default function Checkout() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { quoteData, selectedPlan, quote } = location.state || {};
+  const { quoteData, selectedPlan, quote, drivingRecord } = location.state || {};
   const [scrolled, setScrolled] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(null);
   const [paymentError, setPaymentError] = useState('');
@@ -47,11 +48,7 @@ export default function Checkout() {
   }
 
   // Calculate price based on selected plan
-  const planPrice = selectedPlan === 'basic'
-    ? Math.round(quote * 0.75)
-    : selectedPlan === 'recommended'
-    ? quote
-    : Math.round(quote * 1.35);
+  const planPrice = getPlanPrice(quote, selectedPlan, quoteData.customPlan);
 
   const choosePaymentMethod = (method: PaymentMethod) => {
     setPaymentMethod(method);
@@ -95,7 +92,7 @@ export default function Checkout() {
           </h1>
           <div className="flex items-center gap-2 sm:gap-3">
             <SaveQuoteButton
-              quote={{ stage: 'checkout', quoteData, selectedPlan, quote }}
+              quote={{ stage: 'checkout', quoteData, selectedPlan, quote, drivingRecord }}
               className={`px-3 sm:px-6 py-2 rounded-lg font-semibold transition-all duration-300 ${
                 scrolled
                   ? 'bg-ford-blue text-white hover:bg-ford-darkblue'
@@ -163,14 +160,14 @@ export default function Checkout() {
                   <h4 className="text-lg font-bold text-gray-800 mb-4">Selected Plan Summary</h4>
                   <div className="flex justify-between items-center mb-2">
                     <span className="text-gray-700 font-medium">
-                      {selectedPlan === 'basic' ? 'Basic Plan' : selectedPlan === 'recommended' ? 'Recommended Plan' : 'Premium Plan'}
+                      {`${PLAN_NAMES[selectedPlan as keyof typeof PLAN_NAMES]} Plan`}
                     </span>
                     <span className="text-2xl font-bold text-ford-blue">
-                      ${planPrice.toLocaleString()}
+                      {`$${planPrice.toLocaleString()}`}
                     </span>
                   </div>
                   <p className="text-gray-600 text-sm">
-                    or ${Math.round(planPrice / 12).toLocaleString()}/month
+                    {`or $${Math.round(planPrice / 12).toLocaleString()}/month`}
                   </p>
                 </div>
 
@@ -234,7 +231,7 @@ export default function Checkout() {
                 )}
                 <div className="flex flex-col sm:flex-row gap-4">
                   <button
-                    onClick={() => navigate('/summary', { state: { quoteData, selectedPlan } })}
+                    onClick={() => navigate('/summary', { state: { quoteData, selectedPlan, drivingRecord } })}
                     className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold py-4 px-6 rounded-xl transition-all duration-300 transform hover:scale-[1.02] shadow-md hover:shadow-lg flex items-center justify-center gap-2"
                   >
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -254,7 +251,7 @@ export default function Checkout() {
                 </div>
                 <div className="mt-4 flex justify-center">
                   <SaveQuoteButton
-                    quote={{ stage: 'checkout', quoteData, selectedPlan, quote }}
+                    quote={{ stage: 'checkout', quoteData, selectedPlan, quote, drivingRecord }}
                     className="text-ford-blue font-semibold hover:underline px-4 py-2"
                   />
                 </div>

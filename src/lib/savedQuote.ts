@@ -1,7 +1,14 @@
 import type { QuoteData } from '../types/quote';
 import { initialQuoteData } from '../types/quote';
 
-export type Plan = 'basic' | 'recommended' | 'premium';
+export type Plan = 'basic' | 'recommended' | 'premium' | 'custom';
+
+export const PLAN_NAMES: Record<Plan, string> = {
+  basic: 'Basic',
+  recommended: 'Recommended',
+  premium: 'Premium',
+  custom: 'Custom',
+};
 
 export interface DrivingRecord {
   claims: Array<{ date: string; type: string; amount: string }>;
@@ -57,12 +64,12 @@ export function clearSavedQuote() {
 }
 
 export function getResumeRoute(savedQuote: SavedQuote) {
-  const { quoteData, selectedPlan, quote } = savedQuote;
+  const { quoteData, selectedPlan, quote, drivingRecord } = savedQuote;
   if (savedQuote.stage === 'checkout' && selectedPlan && quote) {
-    return { path: '/checkout', state: { quoteData, selectedPlan, quote } };
+    return { path: '/checkout', state: { quoteData, selectedPlan, quote, drivingRecord } };
   }
   if (savedQuote.stage === 'summary' || savedQuote.stage === 'checkout') {
-    return { path: '/summary', state: { quoteData, selectedPlan } };
+    return { path: '/summary', state: { quoteData, selectedPlan, drivingRecord } };
   }
   return { path: '/quote', state: { savedQuote } };
 }

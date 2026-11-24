@@ -31,6 +31,36 @@ export interface QuoteData {
   // Coverage
   coverageType: string;
   deductible: string;
+
+  // Chosen on the summary page
+  winterTires?: boolean;
+  homeBundle?: boolean;
+  customPlan?: CustomPlan;
+  additionalDrivers?: AdditionalDriver[];
+  additionalVehicles?: AdditionalVehicle[];
+}
+
+// The client's own mix of coverage for the build-your-own plan.
+export interface CustomPlan {
+  liability: '1000000' | '2000000' | '5000000';
+  collision: boolean;
+  comprehensive: boolean;
+  roadside: 'none' | 'standard' | 'premium';
+  rentalCar: boolean;
+  accidentForgiveness: boolean;
+}
+
+export interface AdditionalDriver {
+  firstName: string;
+  dateOfBirth: string;
+  yearsLicensed: string;
+}
+
+export interface AdditionalVehicle {
+  vehicleYear: string;
+  vehicleMake: string;
+  vehicleModel: string;
+  vin: string;
 }
 
 export const initialQuoteData: QuoteData = {
