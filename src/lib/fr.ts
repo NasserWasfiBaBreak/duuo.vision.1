@@ -25,6 +25,9 @@ export const FRENCH: Record<string, string> = {
   'Copy Link': 'Copier le lien',
   'Link Copied ✓': 'Lien copié ✓',
   'Got It': 'Compris',
+  "Phone scanning isn't available here": "La numérisation par téléphone n'est pas disponible ici",
+  'This network or a browser extension, such as an ad blocker, is blocking the link to your phone. You can still upload a photo of the barcode, or try another network.':
+    "Ce réseau ou une extension du navigateur, comme un bloqueur de publicités, bloque le lien avec votre téléphone. Vous pouvez quand même téléverser une photo du code-barres ou essayer un autre réseau.",
   Discard: 'Supprimer',
   'Switch to dark mode': 'Passer au mode sombre',
   'Switch to light mode': 'Passer au mode clair',

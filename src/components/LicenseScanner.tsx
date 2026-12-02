@@ -110,6 +110,7 @@ export default function LicenseScanner({
   const [status, setStatus] = useState('Preparing the scanner...');
   const [error, setError] = useState('');
   const [phoneQrCode, setPhoneQrCode] = useState('');
+  const [phoneLinkFailed, setPhoneLinkFailed] = useState(false);
   const [isReadingPhoto, setIsReadingPhoto] = useState(false);
 
   // Photos keep the camera's full resolution, which dense license barcodes often need.
@@ -149,7 +150,9 @@ export default function LicenseScanner({
   };
 
   useEffect(() => {
-    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    // Any device with a mouse or trackpad gets the phone option, including touchscreen laptops.
+    // Phones and tablets without one use their own camera instead.
+    if (!window.matchMedia('(any-pointer: fine)').matches) return;
 
     let active = true;
     let closePhoneLink: (() => void) | undefined;
@@ -170,6 +173,7 @@ export default function LicenseScanner({
 
     showPhoneQrCode().catch(() => {
       // The QR code is optional, so the camera and upload options still work without it.
+      if (active) setPhoneLinkFailed(true);
     });
 
     return () => {
@@ -338,6 +342,14 @@ export default function LicenseScanner({
             </div>
           )}
 
+          {phoneLinkFailed && !phoneQrCode && (
+            <div className="mt-4 rounded-xl border border-gray-200 bg-white p-4 text-left">
+              <p className="font-semibold text-gray-800">Phone scanning isn't available here</p>
+              <p className="mt-1 text-sm text-gray-600">
+                This network or a browser extension, such as an ad blocker, is blocking the link to your phone. You can still upload a photo of the barcode, or try another network.
+              </p>
+            </div>
+          )}
 
           {onUseManualEntry && (
             <div className="mt-4 flex justify-center">

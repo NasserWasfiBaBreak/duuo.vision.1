@@ -4,6 +4,8 @@ import type { QuoteData } from '../types/quote';
 const relayUrl = 'https://ntfy.sh';
 const topicPrefix = 'duuo-scan-';
 const sendTimeoutMs = 20000;
+// A blocked relay never fails outright: the browser keeps retrying, so give up after this long.
+const connectTimeoutMs = 10000;
 const encryption = { name: 'AES-GCM', length: 256 };
 
 const getLicenseTopic = (sessionId: string) => `${relayUrl}/${topicPrefix}${sessionId}`;
@@ -31,9 +33,19 @@ function listen(topic: string, onMessage: (message: string) => void) {
   events.onmessage = (event) => onMessage(JSON.parse(event.data).message);
 
   return new Promise<EventSource>((resolve, reject) => {
-    events.onopen = () => resolve(events);
+    const giveUp = setTimeout(() => {
+      events.close();
+      reject(new Error('The relay is unavailable.'));
+    }, connectTimeoutMs);
+    events.onopen = () => {
+      clearTimeout(giveUp);
+      resolve(events);
+    };
     events.onerror = () => {
-      if (events.readyState === EventSource.CLOSED) reject(new Error('The relay is unavailable.'));
+      if (events.readyState === EventSource.CLOSED) {
+        clearTimeout(giveUp);
+        reject(new Error('The relay is unavailable.'));
+      }
     };
   });
 }
