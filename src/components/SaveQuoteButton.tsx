@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { saveQuote, SAVED_QUOTE_DAYS, type SavedQuote } from '../lib/savedQuote';
 
@@ -47,18 +47,53 @@ function createFinishReminder() {
   return `data:text/calendar;charset=utf-8,${encodeURIComponent(lines.join('\r\n'))}`;
 }
 
-// An email to the client with the link back to the quote. It opens in their own email app,
-// addressed to the email they entered, so nothing goes through a DUUO server.
-function createFinishEmail(email = '') {
-  const subject = 'Finish your DUUO car insurance quote';
-  const body = [
-    'Your DUUO quote is saved.',
-    '',
-    `Open this link on the same device and browser you used to pick up where you left off. The quote stays saved there for ${SAVED_QUOTE_DAYS} days.`,
-    '',
-    resumeLink(),
-  ].join('\r\n');
-  return `mailto:${encodeURIComponent(email.trim())}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+// Shows the link back to the quote as emailed to the client. This is a simulation for testing:
+// the site has no server, so no email is actually sent.
+function EmailedLink({ email }: { email?: string }) {
+  const [sentTo, setSentTo] = useState(email?.trim() ?? '');
+  const [isChanging, setIsChanging] = useState(!email?.trim());
+  const [draft, setDraft] = useState('');
+
+  const send = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSentTo(draft.trim());
+    setDraft('');
+    setIsChanging(false);
+  };
+
+  return (
+    <div className="mt-4 rounded-xl bg-gray-50 p-3 text-sm">
+      {sentTo && (
+        <p className="text-gray-800">
+          <span className="font-semibold text-green-700" aria-hidden="true">✓ </span>
+          <span>We sent the link to</span> <strong className="[overflow-wrap:anywhere]">{sentTo}</strong>
+        </p>
+      )}
+      {isChanging ? (
+        <form onSubmit={send} className="mt-2 flex gap-2">
+          <label htmlFor="resend-email" className="sr-only">Email address</label>
+          <input
+            id="resend-email"
+            type="email"
+            required
+            autoComplete="email"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder="name@example.com"
+            className="min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-900"
+          />
+          <button type="submit" className="rounded-lg bg-ford-blue px-4 py-2 font-semibold text-white hover:bg-ford-darkblue">
+            Send
+          </button>
+        </form>
+      ) : (
+        <button type="button" onClick={() => setIsChanging(true)} className="mt-1 font-semibold text-ford-blue underline underline-offset-2">
+          Send to a Different Email
+        </button>
+      )}
+      <p className="mt-2 text-xs text-gray-500">Demo only: no email is actually sent.</p>
+    </div>
+  );
 }
 
 // Tells the client where the quote is kept and how to come back to it.
@@ -102,6 +137,7 @@ function SavedNotice({ email, onClose }: { email?: string; onClose: () => void }
       <p className="mt-2 text-sm text-gray-600">
         To finish it, open DUUO again on this device and choose Continue Saved Quote on the home page.
       </p>
+      <EmailedLink email={email} />
       <div className="mt-4 flex flex-wrap gap-2">
         <button
           type="button"
@@ -110,12 +146,6 @@ function SavedNotice({ email, onClose }: { email?: string; onClose: () => void }
         >
           Add a Reminder to My Calendar
         </button>
-        <a
-          href={createFinishEmail(email)}
-          className="rounded-lg border-2 border-ford-blue px-4 py-2 text-sm font-semibold text-ford-blue hover:bg-gray-50"
-        >
-          Email Me the Link
-        </a>
         <button
           type="button"
           onClick={copyLink}

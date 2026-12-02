@@ -1,4 +1,5 @@
 import type { Policy } from './activity';
+import { getLanguage, translateText } from './translator';
 
 // The details printed on the insurance card. They travel in the link after the #, which
 // browsers never send to the server, so the card page can draw the card on its own.
@@ -39,6 +40,9 @@ export function readCardLink(encoded: string): CardDetails | null {
 
 // Draws the card as an image the client can keep in their phone's photos.
 export async function drawCardImage(policy: CardDetails, qrCode: string) {
+  // The card is a picture, so the page translator can't reach its text. Draw it in the
+  // language the client has chosen instead.
+  const say = (english: string) => (getLanguage() === 'fr' ? translateText(english) ?? english : english);
   const canvas = document.createElement('canvas');
   const scale = 2;
   canvas.width = 640 * scale;
@@ -60,15 +64,15 @@ export async function drawCardImage(policy: CardDetails, qrCode: string) {
   context.fillText('DUUO', 32, 56);
   context.font = '15px system-ui, sans-serif';
   context.fillStyle = 'rgba(255,255,255,0.8)';
-  context.fillText('Proof of Automobile Insurance · Demo policy', 32, 82);
+  context.fillText(say('Proof of Automobile Insurance · Demo policy'), 32, 82);
 
   const rows: Array<[string, string]> = [
-    ['Policy number', policy.policyNumber],
-    ['Named insured', policy.name],
-    ['Vehicle', policy.vehicles[0] ?? ''],
-    ['VIN', policy.vin || '—'],
-    ['Effective', formatDate(policy.startDate)],
-    ['Expires', formatDate(policy.endDate)],
+    [say('Policy number'), policy.policyNumber],
+    [say('Named insured'), policy.name],
+    [say('Vehicle'), policy.vehicles[0] ?? ''],
+    [say('VIN'), policy.vin || '—'],
+    [say('Effective'), say(formatDate(policy.startDate))],
+    [say('Expires'), say(formatDate(policy.endDate))],
   ];
   rows.forEach(([label, value], index) => {
     const y = 130 + index * 42;

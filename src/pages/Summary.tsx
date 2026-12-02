@@ -1,4 +1,5 @@
 import { useLocation, useNavigate } from 'react-router-dom';
+import { formatPhone } from '../lib/fieldRules';
 import type { QuoteData } from '../types/quote';
 import { useEffect, useRef, useState } from 'react';
 import SaveQuoteButton from '../components/SaveQuoteButton';
@@ -382,7 +383,7 @@ export default function Summary() {
                     <div className="space-y-2 text-sm">
                       <p><span className="text-gray-600 font-medium">Name:</span> {quoteData.firstName} {quoteData.lastName}</p>
                       <p><span className="text-gray-600 font-medium">Email:</span> {quoteData.email}</p>
-                      <p><span className="text-gray-600 font-medium">Phone:</span> {quoteData.phone}</p>
+                      <p><span className="text-gray-600 font-medium">Phone:</span> {formatPhone(quoteData.phone ?? '')}</p>
                     </div>
                   </div>
 

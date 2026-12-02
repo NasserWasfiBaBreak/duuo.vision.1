@@ -14,7 +14,7 @@ export const MIN_DRIVER_AGE = 16;
 export const FIELD_RULES = {
   name: { pattern: "[A-Za-zÀ-ÿ' .\\-]+", maxLength: 50, hint: 'Use letters only.' },
   email: { pattern: '[^@\\s]+@[^@\\s]+\\.[A-Za-z]{2,}', maxLength: 100, hint: 'Enter an email like name@example.com.' },
-  phone: { pattern: '\\(?\\d{3}\\)?[ .\\-]?\\d{3}[ .\\-]?\\d{4}', maxLength: 14, hint: 'Enter a 10-digit phone number.' },
+  phone: { pattern: '\\d{3}-\\d{3}-\\d{4}', maxLength: 12, hint: 'Enter a 10-digit phone number, like 416-555-0182.' },
   address: { minLength: 3, maxLength: 100 },
   city: { pattern: "[A-Za-zÀ-ÿ' .\\-]+", maxLength: 50, hint: 'Use letters only.' },
   // Canadian postal codes never use D, F, I, O, Q or U, and don't start with W or Z.
@@ -28,6 +28,15 @@ export const FIELD_RULES = {
   pastDate: { min: yearsAgo(30), max: TODAY },
 };
 
+// Writes a phone number in sections, 416-555-0182, as the client types. A dash only appears
+// once a digit follows it, so deleting back through the number never gets stuck on one.
+export function formatPhone(value: string) {
+  let digits = value.replace(/\D/g, '');
+  if (digits.length === 11 && digits.startsWith('1')) digits = digits.slice(1);
+  digits = digits.slice(0, 10);
+  return [digits.slice(0, 3), digits.slice(3, 6), digits.slice(6)].filter(Boolean).join('-');
+}
+
 // Cleans up what the client types: capitals for postal codes and VINs, no digits in names.
 export function normalizeField(name: string, value: string) {
   switch (name) {
@@ -40,7 +49,7 @@ export function normalizeField(name: string, value: string) {
     case 'vin':
       return value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 17);
     case 'phone':
-      return value.replace(/[^\d ()+.-]/g, '');
+      return formatPhone(value);
     case 'email':
       return value.trim();
     default:

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { cardLink, drawCardImage, readCardLink } from '../lib/insuranceCard';
+import { getLanguage, onLanguageChange } from '../lib/translator';
 
 // Opened by scanning the QR code on the insurance card. Shows the card as an image the client
 // can keep in their phone's photos.
@@ -9,6 +10,15 @@ export default function Card() {
   const details = useMemo(() => readCardLink(encoded), [encoded]);
   const [image, setImage] = useState('');
   const [saveState, setSaveState] = useState<'idle' | 'failed'>('idle');
+  const [language, setLanguage] = useState(getLanguage);
+
+  // Redraw the card when the client switches between English and French.
+  useEffect(() => {
+    const stopListening = onLanguageChange(setLanguage);
+    return () => {
+      stopListening();
+    };
+  }, []);
 
   useEffect(() => {
     if (!details) return;
@@ -25,7 +35,7 @@ export default function Card() {
     return () => {
       active = false;
     };
-  }, [details]);
+  }, [details, language]);
 
   const fileName = details ? `DUUO-insurance-card-${details.policyNumber}.png` : 'DUUO-insurance-card.png';
 

@@ -9,7 +9,7 @@ import SelectField from '../components/SelectField';
 import SaveQuoteButton from '../components/SaveQuoteButton';
 import type { DrivingRecord, SavedQuote } from '../lib/savedQuote';
 import { decodeVin, isVin } from '../lib/vin';
-import { checkYearsLicensed, FIELD_RULES, normalizeField } from '../lib/fieldRules';
+import { checkYearsLicensed, FIELD_RULES, formatPhone, normalizeField } from '../lib/fieldRules';
 import type { JourneyStats } from '../lib/journey';
 
 const CANADIAN_PROVINCES = [
@@ -582,10 +582,10 @@ export default function Quote() {
                       label="Phone Number"
                       name="phone"
                       type="tel"
-                      value={formData.phone}
+                      value={formatPhone(formData.phone ?? '')}
                       onChange={handleInputChange}
                       required
-                      placeholder="(555) 123-4567"
+                      placeholder="555-123-4567"
                       {...FIELD_RULES.phone}
                       inputMode="tel"
                       autoComplete="tel"
