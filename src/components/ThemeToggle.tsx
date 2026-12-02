@@ -5,7 +5,6 @@ const storageKey = 'duuo-theme';
 
 export default function ThemeToggle() {
   const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains('dark'));
-  const [isAtPageEnd, setIsAtPageEnd] = useState(false);
   const [language, setCurrentLanguage] = useState<Language>(getLanguage);
 
   // Apply a saved French choice once the page has drawn, and follow later changes.
@@ -14,23 +13,6 @@ export default function ThemeToggle() {
     startTranslator();
     return () => {
       stopListening();
-    };
-  }, []);
-
-  // Step out of the way at the end of long pages, so the last buttons and the footer aren't covered.
-  useEffect(() => {
-    const checkPosition = () => {
-      const { scrollHeight } = document.documentElement;
-      const isLongPage = scrollHeight > window.innerHeight + 200;
-      const distanceToEnd = scrollHeight - (window.scrollY + window.innerHeight);
-      setIsAtPageEnd(isLongPage && distanceToEnd < 160);
-    };
-    checkPosition();
-    window.addEventListener('scroll', checkPosition, { passive: true });
-    window.addEventListener('resize', checkPosition);
-    return () => {
-      window.removeEventListener('scroll', checkPosition);
-      window.removeEventListener('resize', checkPosition);
     };
   }, []);
 
@@ -52,15 +34,13 @@ export default function ThemeToggle() {
     setIsDark(nextIsDark);
   };
 
-  const hiddenProps = { tabIndex: isAtPageEnd ? -1 : undefined, 'aria-hidden': isAtPageEnd || undefined };
   const buttonClass =
     'flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full border border-gray-200 bg-white text-ford-blue shadow-lg transition-transform hover:scale-105';
 
   return (
     <div
-      className={`fixed bottom-4 right-4 z-[60] flex flex-col gap-2 transition-all duration-300 print:hidden ${
-        isAtPageEnd ? 'pointer-events-none translate-y-4 opacity-0' : ''
-      }`}
+      // Always on screen, so the client can switch language or theme from anywhere on the page.
+      className="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 print:hidden"
     >
     <button
       type="button"
@@ -69,7 +49,6 @@ export default function ThemeToggle() {
       aria-label={language === 'fr' ? 'Switch to English' : 'Passer au français'}
       title={language === 'fr' ? 'English' : 'Français'}
       lang={language === 'fr' ? 'en' : 'fr'}
-      {...hiddenProps}
       className={`${buttonClass} text-sm font-bold`}
     >
       {language === 'fr' ? 'EN' : 'FR'}
@@ -79,7 +58,6 @@ export default function ThemeToggle() {
       onClick={toggleTheme}
       aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
       title={isDark ? 'Light mode' : 'Dark mode'}
-      {...hiddenProps}
       className={buttonClass}
     >
       {isDark ? (

@@ -23,6 +23,7 @@ export const FRENCH: Record<string, string> = {
     "Pour la terminer, rouvrez DUUO sur cet appareil et choisissez Reprendre ma soumission sur la page d'accueil.",
   'Add a Reminder to My Calendar': 'Ajouter un rappel à mon calendrier',
   'Copy Link': 'Copier le lien',
+  'Email Me the Link': "M'envoyer le lien par courriel",
   'Link Copied ✓': 'Lien copié ✓',
   'Got It': 'Compris',
   "Phone scanning isn't available here": "La numérisation par téléphone n'est pas disponible ici",

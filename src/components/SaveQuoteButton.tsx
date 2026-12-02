@@ -47,8 +47,22 @@ function createFinishReminder() {
   return `data:text/calendar;charset=utf-8,${encodeURIComponent(lines.join('\r\n'))}`;
 }
 
+// An email to the client with the link back to the quote. It opens in their own email app,
+// addressed to the email they entered, so nothing goes through a DUUO server.
+function createFinishEmail(email = '') {
+  const subject = 'Finish your DUUO car insurance quote';
+  const body = [
+    'Your DUUO quote is saved.',
+    '',
+    `Open this link on the same device and browser you used to pick up where you left off. The quote stays saved there for ${SAVED_QUOTE_DAYS} days.`,
+    '',
+    resumeLink(),
+  ].join('\r\n');
+  return `mailto:${encodeURIComponent(email.trim())}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
 // Tells the client where the quote is kept and how to come back to it.
-function SavedNotice({ onClose }: { onClose: () => void }) {
+function SavedNotice({ email, onClose }: { email?: string; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -96,6 +110,12 @@ function SavedNotice({ onClose }: { onClose: () => void }) {
         >
           Add a Reminder to My Calendar
         </button>
+        <a
+          href={createFinishEmail(email)}
+          className="rounded-lg border-2 border-ford-blue px-4 py-2 text-sm font-semibold text-ford-blue hover:bg-gray-50"
+        >
+          Email Me the Link
+        </a>
         <button
           type="button"
           onClick={copyLink}
@@ -157,7 +177,7 @@ export default function SaveQuoteButton({ quote, className }: SaveQuoteButtonPro
       >
         {LABELS[status]}
       </button>
-      {showNotice && <SavedNotice onClose={() => setShowNotice(false)} />}
+      {showNotice && <SavedNotice email={quote.quoteData.email} onClose={() => setShowNotice(false)} />}
     </>
   );
 }
