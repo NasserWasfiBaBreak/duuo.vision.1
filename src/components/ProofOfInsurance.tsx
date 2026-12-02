@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { Policy } from '../lib/activity';
+import { cardLink, drawCardImage, formatDate } from '../lib/insuranceCard';
 
 interface ProofOfInsuranceProps {
   policy: Policy;
 }
-
-const formatDate = (date: string) =>
-  new Date(`${date}T12:00:00`).toLocaleDateString('en-CA', { year: 'numeric', month: 'long', day: 'numeric' });
 
 function downloadFile(fileName: string, url: string) {
   const link = document.createElement('a');
@@ -40,70 +38,15 @@ function createRenewalReminder(policy: Policy) {
   return `data:text/calendar;charset=utf-8,${encodeURIComponent(lines.join('\r\n'))}`;
 }
 
-// Draws the card as an image the client can keep in their phone's photos.
-async function drawCardImage(policy: Policy, qrCode: string) {
-  const canvas = document.createElement('canvas');
-  const scale = 2;
-  canvas.width = 640 * scale;
-  canvas.height = 400 * scale;
-  const context = canvas.getContext('2d');
-  if (!context) return null;
-  context.scale(scale, scale);
-
-  const gradient = context.createLinearGradient(0, 0, 640, 400);
-  gradient.addColorStop(0, '#00095B');
-  gradient.addColorStop(1, '#2D96CD');
-  context.fillStyle = gradient;
-  context.beginPath();
-  context.roundRect(0, 0, 640, 400, 28);
-  context.fill();
-
-  context.fillStyle = '#ffffff';
-  context.font = 'bold 34px system-ui, sans-serif';
-  context.fillText('DUUO', 32, 56);
-  context.font = '15px system-ui, sans-serif';
-  context.fillStyle = 'rgba(255,255,255,0.8)';
-  context.fillText('Proof of Automobile Insurance · Demo policy', 32, 82);
-
-  const rows: Array<[string, string]> = [
-    ['Policy number', policy.policyNumber],
-    ['Named insured', policy.name],
-    ['Vehicle', policy.vehicles[0] ?? ''],
-    ['VIN', policy.vin || '—'],
-    ['Effective', formatDate(policy.startDate)],
-    ['Expires', formatDate(policy.endDate)],
-  ];
-  rows.forEach(([label, value], index) => {
-    const y = 130 + index * 42;
-    context.fillStyle = 'rgba(255,255,255,0.7)';
-    context.font = '13px system-ui, sans-serif';
-    context.fillText(label, 32, y);
-    context.fillStyle = '#ffffff';
-    context.font = 'bold 17px system-ui, sans-serif';
-    context.fillText(value, 32, y + 20, 380);
-  });
-
-  const qrImage = new Image();
-  qrImage.src = qrCode;
-  await qrImage.decode();
-  context.fillStyle = '#ffffff';
-  context.beginPath();
-  context.roundRect(440, 150, 168, 168, 16);
-  context.fill();
-  context.drawImage(qrImage, 452, 162, 144, 144);
-
-  return canvas.toDataURL('image/png');
-}
-
 // A digital version of the "pink slip" drivers must carry. Ontario accepts it shown on a phone.
 export default function ProofOfInsurance({ policy }: ProofOfInsuranceProps) {
   const [qrCode, setQrCode] = useState('');
 
   useEffect(() => {
     let active = true;
-    const verification = `DUUO policy ${policy.policyNumber} | ${policy.name} | VIN ${policy.vin || 'n/a'} | ${policy.startDate} to ${policy.endDate}`;
+    // Scanning the code opens the card as an image on a page of its own, ready to save.
     import('qrcode')
-      .then(({ toDataURL }) => toDataURL(verification, { margin: 1, width: 288 }))
+      .then(({ toDataURL }) => toDataURL(cardLink(policy), { margin: 1, width: 288 }))
       .then((code) => {
         if (active) setQrCode(code);
       })

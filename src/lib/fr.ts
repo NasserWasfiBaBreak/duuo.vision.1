@@ -23,6 +23,13 @@ export const FRENCH: Record<string, string> = {
     "Pour la terminer, rouvrez DUUO sur cet appareil et choisissez Reprendre ma soumission sur la page d'accueil.",
   'Add a Reminder to My Calendar': 'Ajouter un rappel à mon calendrier',
   'Copy Link': 'Copier le lien',
+  "This card link isn't complete": "Ce lien vers la carte est incomplet",
+  'Scan the QR code on your insurance card again, or open your policy confirmation to save the card.':
+    "Numérisez de nouveau le code QR de votre carte d'assurance, ou ouvrez la confirmation de votre police pour enregistrer la carte.",
+  'You can also press and hold the card, then choose to save the image.':
+    "Vous pouvez aussi maintenir le doigt sur la carte, puis choisir d'enregistrer l'image.",
+  "The card couldn't be saved. Press and hold the card to save it instead.":
+    "La carte n'a pas pu être enregistrée. Maintenez le doigt sur la carte pour l'enregistrer.",
   'Email Me the Link': "M'envoyer le lien par courriel",
   'Link Copied ✓': 'Lien copié ✓',
   'Got It': 'Compris',
@@ -525,6 +532,8 @@ export const FRENCH: Record<string, string> = {
   VIN: 'NIV',
   Effective: 'En vigueur le',
   Expires: 'Expire le',
+  'In Ontario, police accept proof of insurance shown on a phone.':
+    "En Ontario, la police accepte la preuve d'assurance affichée sur un téléphone.",
   'Save Card to Phone': 'Enregistrer la carte',
   'Add Renewal Reminder': 'Rappel de renouvellement',
   'Earn Scene+ points': 'Accumulez des points Scène+',
@@ -601,6 +610,7 @@ export const FRENCH_PATTERNS: Array<[RegExp, (...groups: string[]) => string]> =
   [/^or \$([\d,]+)\/month$/, (amount) => `ou ${frenchMoney(amount)}/mois`],
   [/^\$([\d,]+)\/yr$/, (amount) => `${frenchMoney(amount)}/an`],
   [/^Step (\d) of 3$/, (step) => `Étape ${step} de 3`],
+  [/^Policy (\S+) for (.+)$/, (number, name) => `Police ${number} pour ${name}`],
   [/^Starting from the (.+) plan$/, (plan) => `À partir du forfait ${FRENCH[plan] ?? plan}`],
   [/^Step (\d) of 3: (.+)$/, (step, name) => `Étape ${step} de 3 : ${FRENCH[name] ?? name}`],
   [/^Welcome back(?:, (.+))?!$/, (name) => (name ? `Bon retour, ${name}!` : 'Bon retour!')],

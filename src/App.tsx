@@ -11,6 +11,7 @@ import Summary from './pages/Summary';
 import Payment from './pages/Payment';
 import Checkout from './pages/Checkout';
 import Resume from './pages/Resume';
+import Card from './pages/Card';
 
 function App() {
   return (
@@ -24,6 +25,7 @@ function App() {
         <Route path="/payment" element={<Payment />} />
         <Route path="/checkout" element={<Checkout />} />
         <Route path="/resume" element={<Resume />} />
+        <Route path="/card/:encoded" element={<Card />} />
         <Route path="/confirmation" element={<Confirmation />} />
         <Route path="/claim" element={<Claim />} />
         <Route path="/broker" element={<Broker />} />
