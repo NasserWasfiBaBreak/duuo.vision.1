@@ -48,6 +48,9 @@ export interface CustomPlan {
   roadside: 'none' | 'standard' | 'premium';
   rentalCar: boolean;
   accidentForgiveness: boolean;
+  // The plan the client started from. Its price is the starting point, and each change adds or
+  // takes off that part's cost.
+  basedOn?: 'basic' | 'recommended' | 'premium';
 }
 
 export interface AdditionalDriver {

@@ -3,7 +3,7 @@ import type { QuoteData } from '../types/quote';
 import { useEffect, useRef, useState } from 'react';
 import SaveQuoteButton from '../components/SaveQuoteButton';
 import type { DrivingRecord, Plan } from '../lib/savedQuote';
-import { calculatePrice } from '../lib/pricing';
+import { calculatePrice, PLAN_PRESETS } from '../lib/pricing';
 import { formatDuration, type JourneyStats } from '../lib/journey';
 import PriceBreakdown from '../components/PriceBreakdown';
 import HouseholdPanel from '../components/HouseholdPanel';
@@ -44,6 +44,13 @@ export default function Summary() {
   }, [quote, quoteData]);
   const [scrolled, setScrolled] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<Plan>(location.state?.selectedPlan ?? 'recommended');
+
+  // Choosing a plan also resets Build Your Own to that plan's coverage, so the client can
+  // customize starting from the plan they picked.
+  const choosePlan = (plan: Exclude<Plan, 'custom'>) => {
+    setSelectedPlan(plan);
+    updateQuoteData({ customPlan: PLAN_PRESETS[plan] });
+  };
 
   useEffect(() => {
     // Scroll to top when component mounts
@@ -176,7 +183,7 @@ export default function Summary() {
                 <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6">
                   {/* Basic Plan */}
                   <div
-                    onClick={() => setSelectedPlan('basic')}
+                    onClick={() => choosePlan('basic')}
                     className={`relative bg-white border-2 rounded-2xl p-6 cursor-pointer transition-all duration-300 transform hover:scale-105 ${
                       selectedPlan === 'basic'
                         ? 'border-ford-blue shadow-2xl'
@@ -227,7 +234,7 @@ export default function Summary() {
 
                   {/* Recommended Plan */}
                   <div
-                    onClick={() => setSelectedPlan('recommended')}
+                    onClick={() => choosePlan('recommended')}
                     className={`relative bg-gradient-to-br from-ford-blue to-ford-lightblue text-white rounded-2xl p-6 cursor-pointer transition-all duration-300 transform hover:scale-105 shadow-2xl ${
                       selectedPlan === 'recommended' ? 'ring-4 ring-yellow-400' : ''
                     }`}
@@ -280,7 +287,7 @@ export default function Summary() {
 
                   {/* Premium Plan */}
                   <div
-                    onClick={() => setSelectedPlan('premium')}
+                    onClick={() => choosePlan('premium')}
                     className={`relative bg-white border-2 rounded-2xl p-6 cursor-pointer transition-all duration-300 transform hover:scale-105 ${
                       selectedPlan === 'premium'
                         ? 'border-ford-blue shadow-2xl'
@@ -350,7 +357,7 @@ export default function Summary() {
 
                 <CustomPlanBuilder
                   total={quote}
-                  customPlan={quoteData.customPlan}
+                  customPlan={quoteData.customPlan ?? PLAN_PRESETS[selectedPlan === 'custom' ? 'recommended' : selectedPlan]}
                   isSelected={selectedPlan === 'custom'}
                   onSelect={() => setSelectedPlan('custom')}
                   onChange={(customPlan) => updateQuoteData({ customPlan })}

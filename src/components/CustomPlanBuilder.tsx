@@ -1,5 +1,6 @@
 import type { CustomPlan } from '../types/quote';
 import { CUSTOM_PLAN_SHARES, DEFAULT_CUSTOM_PLAN, planPrice } from '../lib/pricing';
+import { PLAN_NAMES } from '../lib/savedQuote';
 
 interface CustomPlanBuilderProps {
   total: number; // yearly price of the Recommended plan
@@ -53,6 +54,9 @@ export default function CustomPlanBuilder({ total, customPlan = DEFAULT_CUSTOM_P
         <div>
           <h4 id="custom-plan-heading" className="text-xl font-bold text-gray-800">Build Your Own</h4>
           <p className="mt-1 text-sm text-gray-600">Pick only the coverage you want. Liability is always included, as the law requires.</p>
+          <p className="mt-2 inline-block rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-ford-blue">
+            {`Starting from the ${PLAN_NAMES[customPlan.basedOn ?? 'recommended']} plan`}
+          </p>
         </div>
         <div className="text-right">
           <p className="text-3xl font-bold text-gray-800">{`$${price.toLocaleString()}`}</p>

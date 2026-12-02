@@ -215,7 +215,20 @@ export function customPlanShare(plan: CustomPlan) {
   );
 }
 
+// Each fixed plan's coverage, as the starting point of the build-your-own plan.
+export const PLAN_PRESETS: Record<Exclude<Plan, 'custom'>, CustomPlan> = {
+  basic: { liability: '1000000', collision: true, comprehensive: true, roadside: 'standard', rentalCar: false, accidentForgiveness: false, basedOn: 'basic' },
+  recommended: { ...DEFAULT_CUSTOM_PLAN, basedOn: 'recommended' },
+  premium: { liability: '5000000', collision: true, comprehensive: true, roadside: 'premium', rentalCar: true, accidentForgiveness: true, basedOn: 'premium' },
+};
+
 export function planPrice(total: number, plan: Plan, customPlan: CustomPlan = DEFAULT_CUSTOM_PLAN) {
-  if (plan === 'custom') return Math.round(total * customPlanShare(customPlan));
+  if (plan === 'custom') {
+    // Start at the price of the plan the client began from, then add or take off each change,
+    // so an unchanged custom plan costs exactly the same as that plan.
+    const basedOn = customPlan.basedOn ?? 'recommended';
+    const changes = customPlanShare(customPlan) - customPlanShare(PLAN_PRESETS[basedOn]);
+    return Math.round(total * (PLAN_MULTIPLIERS[basedOn] + changes));
+  }
   return Math.round(total * PLAN_MULTIPLIERS[plan]);
 }
